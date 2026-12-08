@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProviderWebhookEvent",
+  "type": "object",
+  "required": ["eventId", "providerPaymentId", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": { "type": "string", "minLength": 1, "description": "Unique per event; resending the same event reuses the id." },
+    "providerPaymentId": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["AUTHORISED", "REJECTED", "CANCELLED"] }
+  }
+}

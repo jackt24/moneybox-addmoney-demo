@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CreatePaymentRequest",
+  "type": "object",
+  "required": ["depositId", "amountPence"],
+  "additionalProperties": false,
+  "properties": {
+    "depositId": { "type": "string", "pattern": "^dep_[a-f0-9]{24}$" },
+    "amountPence": { "type": "integer", "minimum": 100 },
+    "returnUrl": { "type": "string", "pattern": "^mbdemo(-[a-z0-9]+)?://" }
+  }
+}

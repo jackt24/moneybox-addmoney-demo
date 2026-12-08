@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Mock Bank – approve payment</title>
+  <style>
+    :root { --ink: #1d2433; --muted: #5d6677; --line: #dfe3ea; --ok: #1a7f4b; --bad: #b42318; --brand: #3c2a98; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #f4f5f8; }
+    header { background: var(--brand); color: #fff; padding: 18px 20px; font-weight: 700; letter-spacing: .02em; }
+    header small { display: block; font-weight: 400; opacity: .8; }
+    main { max-width: 460px; margin: 0 auto; padding: 20px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    .label { color: var(--muted); font-size: 14px; margin: 0; }
+    .amount { font-size: 40px; font-weight: 700; margin: 4px 0 16px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 20px; font-size: 15px; }
+    dt { color: var(--muted); } dd { margin: 0; text-align: right; word-break: break-all; }
+    button, .return { display: block; width: 100%; padding: 14px; margin-top: 10px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; }
+    #approve { background: var(--ok); color: #fff; border: 0; }
+    #reject { background: #fff; color: var(--bad); border: 1px solid var(--bad); }
+    #cancel { background: transparent; color: var(--muted); border: 0; }
+    .return { background: var(--brand); color: #fff; }
+    button:disabled { opacity: .5; cursor: default; }
+    .status { margin-top: 16px; font-weight: 600; }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <header>Mock Bank <small>Test double for the Plaid open banking flow. No real money moves.</small></header>
+  <main>
+    <div class="card" id="card">
+      <p class="label">Payment request from</p>
+      <p id="payee" data-testid="payee"><strong>…</strong></p>
+      <p class="label">Amount</p>
+      <p class="amount" id="amount" data-testid="amount">…</p>
+      <dl>
+        <dt>Payment id</dt><dd id="payment-id" data-testid="payment-id">…</dd>
+        <dt>Status</dt><dd id="payment-status" data-testid="payment-status">…</dd>
+      </dl>
+      <div id="actions">
+        <button id="approve" data-testid="approve">Approve payment</button>
+        <button id="reject" data-testid="reject">Reject</button>
+        <button id="cancel" data-testid="cancel">Cancel and go back</button>
+      </div>
+      <p class="status" id="result" data-testid="result" role="status"></p>
+      <div id="return-wrap"></div>
+    </div>
+    <p class="hint">In the real product this step is the customer's own banking app, opened via Plaid.</p>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search)
+    const paymentId = params.get('payment_id')
+    const api = params.get('api')
+    const $ = (id) => document.getElementById(id)
+    const gbp = (p) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(p / 100)
+
+    function fail(message) {
+      $('result').textContent = message
+      $('actions').hidden = true
+    }
+
+    function showReturn(returnUrl, status) {
+      $('actions').hidden = true
+      $('payment-status').textContent = status
+      const words = { AUTHORISED: 'Payment approved.', REJECTED: 'Payment rejected.', CANCELLED: 'Payment cancelled.' }
+      $('result').textContent = (words[status] || status) + (returnUrl ? ' Returning you to MB-Demo…' : '')
+      if (!returnUrl) return
+      const a = document.createElement('a')
+      a.href = returnUrl
+      a.className = 'return'
+      a.dataset.testid = 'return-to-app'
+      a.textContent = 'Return to MB-Demo'
+      $('return-wrap').replaceChildren(a)
+      // Try to go straight back; browsers may block it without a tap, so the button is the fallback.
+      setTimeout(() => { location.href = returnUrl }, 600)
+    }
+
+    async function load() {
+      if (!paymentId || !api) return fail('Missing payment details in the link.')
+      const res = await fetch(`${api}/payments/${encodeURIComponent(paymentId)}`)
+      if (!res.ok) return fail('We could not find this payment.')
+      const p = await res.json()
+      $('payee').innerHTML = `<strong>${p.payee}</strong>`
+      $('amount').textContent = gbp(p.amountPence)
+      $('payment-id').textContent = p.id
+      $('payment-status').textContent = p.status
+      if (p.status !== 'PENDING') fail('This payment has already been ' + p.status.toLowerCase() + '.')
+    }
+
+    async function decide(decision) {
+      document.querySelectorAll('#actions button').forEach((b) => (b.disabled = true))
+      $('result').textContent = 'Please wait…'
+      try {
+        const res = await fetch(`${api}/payments/${encodeURIComponent(paymentId)}/decision`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ decision }),
+        })
+        if (!res.ok) throw new Error(res.status)
+        const body = await res.json()
+        showReturn(body.returnUrl, body.status)
+      } catch (e) {
+        $('result').textContent = 'Something went wrong talking to the bank. Try again.'
+        document.querySelectorAll('#actions button').forEach((b) => (b.disabled = false))
+      }
+    }
+
+    $('approve').onclick = () => decide('APPROVE')
+    $('reject').onclick = () => decide('REJECT')
+    $('cancel').onclick = () => decide('CANCEL')
+    load().catch(() => fail('We could not reach the bank service.'))
+  </script>
+</body>
+</html>

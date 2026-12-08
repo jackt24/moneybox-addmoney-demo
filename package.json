@@ -1,0 +1,15 @@
+{
+  "name": "moneybox-addmoney-demo",
+  "private": true,
+  "description": "Demo Add Money (IBT) app + backend used to demonstrate a QA tech stack",
+  "scripts": {
+    "build:functions": "npm --prefix backend/functions run build",
+    "emulators": "npm run build:functions && firebase emulators:start --project demo-mbdemo",
+    "seed": "node scripts/seed.mjs",
+    "android:reverse": "node scripts/android-reverse.mjs",
+    "test:backend": "npm --prefix backend/functions test"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.38.1"
+  }
+}

@@ -1,0 +1,16 @@
+# Development blog
+
+What was built at each stage, why, and how to check it yourself. The posts are written for someone who
+knows testing well but is newer to Android and Firebase, so new concepts get a short explanation the
+first time they appear.
+
+| # | Post | In one line |
+| --- | --- | --- |
+| 01 | [Repo and tooling](01-repo-and-tooling.md) | One repo for app, backend and tests. The versions chosen, and the Java/SDK gotchas |
+| 02 | [Firebase backend and emulators](02-firebase-backend-and-emulators.md) | A real REST API whose rules map onto the test plan's risks, all running locally |
+| 03 | [Mock Plaid and the bank journey](03-mock-plaid-and-the-bank-journey.md) | A controllable stand-in for the open-banking provider, with signed webhooks and a contract |
+| 04 | [Android app skeleton](04-android-app-skeleton.md) | Kotlin + Compose with one build flavor per environment, built for Appium from day one |
+| 05 | [The Add Money flow](05-add-money-flow.md) | The screens from the brief, and a state machine for leaving the app and coming back |
+| 06 | [Testing it, and what testing found](06-testing-and-what-we-found.md) | 89 automated tests plus exploratory testing on a device, and six real bugs found |
+
+**Next up:** Playwright API and contract tests, Appium + Cucumber, k6, then CI.

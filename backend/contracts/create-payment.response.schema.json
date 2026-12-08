@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CreatePaymentResponse",
+  "type": "object",
+  "required": ["providerPaymentId", "authUrl"],
+  "additionalProperties": false,
+  "properties": {
+    "providerPaymentId": { "type": "string", "minLength": 1 },
+    "authUrl": { "type": "string", "format": "uri" }
+  }
+}

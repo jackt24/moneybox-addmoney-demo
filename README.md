@@ -1,0 +1,121 @@
+# moneybox-addmoney-demo
+
+A small but realistic **Add Money via Instant Bank Transfer (IBT)** product: an Android app, a Firebase
+backend and a mock open-banking provider. It exists to **demonstrate the QA tech stack from my Moneybox
+test plan** on something real, rather than on slides.
+
+> The app is called **MB-Demo**. It follows the *flow* in the brief's mock-ups with its own look
+> (no real logos or brand assets). No real money, banks or Plaid APIs are involved.
+
+📓 **[Development blog](devblog/README.md)**: what was built at each stage, why, and what testing found.
+
+## What's in here
+
+| Path | What | Test plan link |
+| --- | --- | --- |
+| `android/` | Kotlin + Jetpack Compose app. Flavors `dev` / `e1` / `e2` / `prod` map to the plan's **Dev / E1 / E2 / E3** environments | Mobile UI (Appium-ready), unit tests |
+| `backend/functions/` | Cloud Functions (TypeScript) REST API: accounts, deposits, signed provider webhook, settlement | API tests (Playwright), k6 |
+| `backend/contracts/` | JSON Schemas for everything crossing the provider boundary | Plaid contract tests |
+| `mock-bank/` | The "customer's bank" page, served by Firebase Hosting | Third-party testability |
+| `scripts/` | Seed data, API smoke test, adb port forwarding | Test data |
+| `devblog/` | Stage-by-stage write-up | |
+
+```mermaid
+flowchart LR
+  subgraph Device["Android device / emulator"]
+    App["MB-Demo app<br/>Kotlin + Compose"]
+    Tab["Chrome Custom Tab<br/>mock bank page"]
+  end
+  subgraph Firebase["Firebase Emulator Suite (or E1/E2 project)"]
+    Auth["Auth"]
+    API["Cloud Function: api<br/>/accounts /deposits /webhooks"]
+    MP["/mock-plaid<br/>(stand-in for Plaid)"]
+    FS[("Firestore")]
+    Host["Hosting: mock-bank/"]
+  end
+  App -- "sign in" --> Auth
+  App -- "REST + ID token" --> API
+  App -- "open authUrl" --> Tab
+  Tab -- "loads" --> Host
+  Tab -- "approve / reject" --> MP
+  MP -- "signed webhook" --> API
+  API --> FS
+  Tab -- "mbdemo-dev://payment-return" --> App
+```
+
+## Quick start (Windows, macOS or Linux)
+
+**You need:** Node 22+, **JDK 21+** (the Firebase emulators refuse older Java; Android Studio's bundled
+JBR works), Android Studio with an emulator image (API 37 used here).
+
+```bash
+# 1. Backend: install, then start Auth + Functions + Firestore + Hosting emulators
+npm install
+npm --prefix backend/functions install
+npm run emulators                 # Emulator UI: http://127.0.0.1:4000
+
+# 2. In a second terminal: load the test customers, then check the API end to end
+npm run seed
+bash scripts/smoke.sh
+
+# 3. Start an Android emulator, then forward its ports to the PC and install the Dev app
+npm run android:reverse           # once per device boot
+cd android && ./gradlew installDevDebug
+```
+
+On Windows, if `java -version` is older than 21, point the emulators at Android Studio's JDK first:
+`$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` (PowerShell).
+
+Open **MB-Demo Dev**, tap a test account chip, then **Add money**.
+
+### Test customers (password `Passw0rd!`)
+
+| Email | Notes |
+| --- | --- |
+| `alex@mbdemo.test` | Eligible for IBT. Lifetime ISA (£3,000 allowance left) + Stocks & Shares ISA. Total £8,072.80 |
+| `sam@mbdemo.test` | **Not** eligible for IBT: Weekly Collection only |
+| `jo@mbdemo.test` | Stocks & Shares ISA only, **£100** of ISA allowance left (boundary testing) |
+
+## Running the tests
+
+```bash
+npm run test:backend                                   # 38 backend unit tests (Vitest)
+cd android && ./gradlew testDevDebugUnitTest           # 40 Android unit tests (JUnit + Turbine)
+cd android && ./gradlew connectedDevDebugAndroidTest   # 11 instrumented tests (needs a device)
+bash scripts/smoke.sh                                  # API smoke check against the emulators
+```
+
+## Useful knobs for testing
+
+- **Settlement**: deposits clear `AUTO_SETTLE_SECONDS` (20s) after approval, or immediately with
+  `POST /test/settle/{depositId}`.
+- **Fault injection** (late webhook, duplicate webhook, lost ledger write, provider down): see
+  [`backend/functions/.env.example`](backend/functions/.env.example).
+- **Analytics funnel**: `adb logcat -s MbDemoTelemetry` shows every funnel event and performance trace.
+- **Automation locators**: every element has a stable id in
+  [`TestTags.kt`](android/app/src/main/java/com/mbdemo/app/ui/TestTags.kt), exposed to UiAutomator/Appium as
+  `resource-id`.
+- **Chrome first-run screen** on a fresh emulator blocks the bank page. Skip it with:
+  `adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"`
+  then `adb shell am set-debug-app --persistent com.android.chrome`.
+
+## API
+
+All under `http://127.0.0.1:5001/demo-mbdemo/europe-west2/api` locally. Customer routes need
+`Authorization: Bearer <Firebase ID token>`.
+
+| Method | Route | Notes |
+| --- | --- | --- |
+| GET | `/accounts` | Balances, Processing total, upcoming collection, allowance left per account |
+| POST | `/deposits` | Needs an `Idempotency-Key` header. Body `{accountId, amountPence, method: IBT\|COLLECTION, destination?, returnUrl?}` |
+| GET | `/deposits/{id}` | Status: `AWAITING_AUTH → PROCESSING → CLEARED`, or `REJECTED` / `ABANDONED` |
+| POST | `/deposits/{id}/cancel` | Customer gave up |
+| POST | `/webhooks/payment-provider` | Provider only, HMAC-signed (`x-mock-plaid-signature`) |
+| POST | `/test/reset`, `/test/seed`, `/test/settle/{id}` | Emulator / E1 only |
+
+Errors always look like `{"error": {"code": "LISA_LIMIT_EXCEEDED", "message": "..."}}`.
+
+## Roadmap
+
+Next stages (see the blog): Playwright API tests and contract tests → Appium + Cucumber E2E using the
+plan's BDD scenarios → k6 load and spike tests → GitHub Actions running it all per environment.

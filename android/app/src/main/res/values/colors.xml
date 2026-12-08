@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mbdemo_background">#FFF7F5F0</color>
+    <color name="mbdemo_primary">#FF3F2D8F</color>
+    <color name="mbdemo_accent">#FFF2B33D</color>
+</resources>

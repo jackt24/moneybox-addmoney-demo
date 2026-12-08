@@ -1,0 +1,51 @@
+export type ErrorCode =
+  | 'VALIDATION_FAILED'
+  | 'AMOUNT_TOO_LOW'
+  | 'AMOUNT_INVALID'
+  | 'LISA_LIMIT_EXCEEDED'
+  | 'ISA_LIMIT_EXCEEDED'
+  | 'DESTINATION_NOT_ALLOWED'
+  | 'USER_NOT_ELIGIBLE'
+  | 'ACCOUNT_NOT_FOUND'
+  | 'DEPOSIT_NOT_FOUND'
+  | 'IDEMPOTENCY_KEY_REQUIRED'
+  | 'IDEMPOTENCY_KEY_REUSED'
+  | 'INVALID_TRANSITION'
+  | 'UNAUTHENTICATED'
+  | 'FORBIDDEN'
+  | 'INVALID_SIGNATURE'
+  | 'NOT_FOUND'
+  | 'PROVIDER_UNAVAILABLE'
+
+const STATUS: Record<ErrorCode, number> = {
+  VALIDATION_FAILED: 400,
+  AMOUNT_TOO_LOW: 422,
+  AMOUNT_INVALID: 400,
+  LISA_LIMIT_EXCEEDED: 422,
+  ISA_LIMIT_EXCEEDED: 422,
+  DESTINATION_NOT_ALLOWED: 422,
+  USER_NOT_ELIGIBLE: 403,
+  ACCOUNT_NOT_FOUND: 404,
+  DEPOSIT_NOT_FOUND: 404,
+  IDEMPOTENCY_KEY_REQUIRED: 400,
+  IDEMPOTENCY_KEY_REUSED: 422,
+  INVALID_TRANSITION: 409,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  INVALID_SIGNATURE: 401,
+  NOT_FOUND: 404,
+  PROVIDER_UNAVAILABLE: 502,
+}
+
+/** An error that maps directly to an API error response. */
+export class ApiError extends Error {
+  readonly httpStatus: number
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message)
+    this.httpStatus = STATUS[code]
+  }
+}
