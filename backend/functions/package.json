@@ -9,14 +9,17 @@
     "build": "tsc -p tsconfig.json",
     "build:watch": "tsc -p tsconfig.json --watch",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:pact": "vitest run --config vitest.pact.config.mjs"
   },
   "dependencies": {
     "express": "^5.3.0",
     "firebase-admin": "^14.5.1",
-    "firebase-functions": "^7.4.0"
+    "firebase-functions": "^7.4.0",
+    "moneybox-addmoney-demo": "file:../.."
   },
   "devDependencies": {
+    "@pact-foundation/pact": "^17.1.4",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "ajv": "^8.20.0",
