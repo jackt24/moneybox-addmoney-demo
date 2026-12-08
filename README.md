@@ -9,6 +9,24 @@ test plan** on something real, rather than on slides.
 
 📓 **[Development blog](devblog/README.md)**: what was built at each stage, why, and what testing found.
 
+## 📱 Try it on your Android phone (2 minutes, nothing else to install)
+
+1. On the phone, open **[mbdemo-e1.web.app/download](https://mbdemo-e1.web.app/download)**. It downloads
+   `mbdemo-e1.apk` from the [latest release](https://github.com/jackt24/moneybox-addmoney-demo/releases/latest).
+2. Open the downloaded file. If Android asks, allow your browser to **install unknown apps**.
+3. Open **MB-Demo E1** and sign in with a test customer (password **`Passw0rd!`** for all):
+
+   | Email | Try |
+   | --- | --- |
+   | `alex@mbdemo.test` | The happy path: **Add money** → £200 → Stocks & Shares ISA → Investment → **Deposit instantly** → **Approve** at the mock bank. You land back on Home with "£200.00 processing", and it shows **Completed** about 20 seconds later |
+   | `sam@mbdemo.test` | Not eligible for instant transfer: only "Add to my next collection" is available |
+   | `jo@mbdemo.test` | Almost at the £20,000 ISA allowance: try £200 and see the limit message |
+
+   At the bank you can also **Reject** or **Cancel**, or close the tab, to see the failure paths.
+
+The demo runs against the live **E1** environment, which everyone shares. The data **resets every night at
+03:00 UK time**. No real money is involved. Needs Android 8.0 or later.
+
 ## What's in here
 
 | Path | What | Test plan link |

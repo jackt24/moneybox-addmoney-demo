@@ -102,11 +102,26 @@ android {
         }
     }
 
+    // Release signing key: kept outside the repo, configured in ~/.gradle/gradle.properties
+    // (mbdemo.signing.storeFile/storePassword/keyAlias/keyPassword). Every published APK must be signed
+    // with the same key, or phones refuse to install it as an update. Without it (a fresh clone),
+    // release builds fall back to the debug key so they can still be built and installed locally.
+    val releaseStore = providers.gradleProperty("mbdemo.signing.storeFile").orNull
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = providers.gradleProperty("mbdemo.signing.storePassword").get()
+                keyAlias = providers.gradleProperty("mbdemo.signing.keyAlias").get()
+                keyPassword = providers.gradleProperty("mbdemo.signing.keyPassword").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Demo only: release builds are signed with the debug key so they can be installed.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

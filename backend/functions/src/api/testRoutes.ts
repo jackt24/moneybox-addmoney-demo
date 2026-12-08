@@ -9,6 +9,27 @@ import type { Store } from '../store/store'
  * (never in production). They make tests deterministic: known data, and no waiting
  * for settlement.
  */
+/** Wipe all data and recreate the seed customers. Used by /test/reset and the nightly demo reset. */
+export async function resetDemoData(store: Store, auth: Auth) {
+  await store.reset()
+  return seedDemoData(store, auth)
+}
+
+async function seedDemoData(store: Store, auth: Auth) {
+  for (const c of SEED) {
+    await store.putUser(c.user)
+    for (const a of c.accounts) await store.putAccount(a)
+    // Only create missing users: updating a password would revoke the user's sessions and log
+    // out any app/test that is signed in.
+    try {
+      await auth.getUser(c.user.uid)
+    } catch {
+      await auth.createUser({ uid: c.user.uid, email: c.user.email, password: SEED_PASSWORD })
+    }
+  }
+  return SEED.map((c) => ({ uid: c.user.uid, email: c.user.email, password: SEED_PASSWORD, note: c.note }))
+}
+
 export function testRouter(store: Store, auth: Auth, service: DepositService, token = ''): Router {
   const router = express.Router()
 
@@ -20,20 +41,7 @@ export function testRouter(store: Store, auth: Auth, service: DepositService, to
     })
   }
 
-  async function seed() {
-    for (const c of SEED) {
-      await store.putUser(c.user)
-      for (const a of c.accounts) await store.putAccount(a)
-      // Only create missing users: updating a password would revoke the user's sessions and log
-      // out any app/test that is signed in.
-      try {
-        await auth.getUser(c.user.uid)
-      } catch {
-        await auth.createUser({ uid: c.user.uid, email: c.user.email, password: SEED_PASSWORD })
-      }
-    }
-    return SEED.map((c) => ({ uid: c.user.uid, email: c.user.email, password: SEED_PASSWORD, note: c.note }))
-  }
+  const seed = () => seedDemoData(store, auth)
 
   router.post('/seed', async (_req, res, next) => {
     try {
@@ -45,8 +53,7 @@ export function testRouter(store: Store, auth: Auth, service: DepositService, to
 
   router.post('/reset', async (_req, res, next) => {
     try {
-      await store.reset()
-      res.json({ reset: true, seeded: await seed() })
+      res.json({ reset: true, seeded: await resetDemoData(store, auth) })
     } catch (e) {
       next(e)
     }

@@ -14,7 +14,11 @@
   },
   "hosting": {
     "public": "mock-bank",
-    "ignore": ["firebase.json", "**/.*"]
+    "ignore": ["firebase.json", "**/.*"],
+    "redirects": [
+      { "source": "/download", "destination": "https://github.com/jackt24/moneybox-addmoney-demo/releases/latest/download/mbdemo-e1.apk", "type": 302 },
+      { "source": "/try", "destination": "https://github.com/jackt24/moneybox-addmoney-demo/releases/latest", "type": 302 }
+    ]
   },
   "emulators": {
     "auth": { "port": 9099 },

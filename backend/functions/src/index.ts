@@ -3,9 +3,10 @@ import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { onRequest } from 'firebase-functions/v2/https'
+import { onSchedule } from 'firebase-functions/v2/scheduler'
 import type express from 'express'
 import { createApp } from './api/app'
-import { testRouter } from './api/testRoutes'
+import { resetDemoData, testRouter } from './api/testRoutes'
 import { config } from './config'
 import { MockPlaidProvider, mockPlaidRouter } from './mockPlaid/mockPlaid'
 import { DepositService, systemClock } from './service/depositService'
@@ -35,3 +36,16 @@ const app = createApp({
 
 /** The whole REST API is one HTTPS function: .../api/<route> */
 export const api = onRequest(app)
+
+/**
+ * The public demo (E1) shares its test customers with everyone who installs the app, so put the data
+ * back to the seed every night. Does nothing where test routes are off (production).
+ */
+export const nightlyDemoReset = onSchedule(
+  { schedule: 'every day 03:00', timeZone: 'Europe/London' },
+  async () => {
+    if (!config.enableTestRoutes || config.projectId.startsWith('demo-')) return
+    await resetDemoData(store, auth)
+    console.log('Demo data reset to seed')
+  },
+)

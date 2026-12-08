@@ -13,5 +13,6 @@ first time they appear.
 | 05 | [The Add Money flow](05-add-money-flow.md) | The screens from the brief, and a state machine for leaving the app and coming back |
 | 06 | [Testing it, and what testing found](06-testing-and-what-we-found.md) | 89 automated tests plus exploratory testing on a device, and six real bugs found |
 | 07 | [Deploying E1](07-deploying-e1.md) | The first real environment: live API, bank page and database in London, test routes locked |
+| 08 | [Making it available to anyone](08-making-it-available.md) | A signed APK on GitHub Releases, a short download link, and a nightly reset of the shared demo data |
 
 **Next up:** Playwright API and contract tests, Appium + Cucumber, k6, then CI.
