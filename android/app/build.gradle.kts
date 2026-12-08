@@ -6,9 +6,33 @@ plugins {
 
 val emulatorHost = providers.gradleProperty("mbdemo.emulatorHost").getOrElse("127.0.0.1")
 
-/** Per-environment settings for a real Firebase project, read from gradle.properties / -P flags. */
+/**
+ * Firebase settings for a real environment, from src/<flavor>/google-services.json (downloaded from
+ * the Firebase console, never committed). We read it here instead of applying the google-services
+ * plugin so the Dev build needs no Firebase project at all.
+ */
+fun googleServices(flavor: String, packageName: String): Map<String, String> {
+    // Read through Gradle's providers API so the configuration cache notices when the file changes.
+    val text = providers.fileContents(layout.projectDirectory.file("src/$flavor/google-services.json")).asText.orNull
+        ?: return emptyMap()
+    @Suppress("UNCHECKED_CAST")
+    val json = groovy.json.JsonSlurper().parseText(text) as Map<String, Any?>
+    val projectId = (json["project_info"] as Map<*, *>)["project_id"] as String
+    val clients = json["client"] as List<Map<*, *>>
+    fun pkg(c: Map<*, *>) = ((c["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"]
+    val client = clients.firstOrNull { pkg(it) == packageName } ?: clients.first().also {
+        logger.warn("google-services.json for '$flavor' has no app '$packageName' (found '${pkg(it)}'); using it anyway")
+    }
+    val appId = (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String
+    val apiKey = ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String
+    return mapOf("projectId" to projectId, "appId" to appId, "apiKey" to apiKey)
+}
+
+/** A -P / gradle.properties value wins (handy in CI), then google-services.json, then the default. */
 fun env(name: String, key: String, default: String) =
-    providers.gradleProperty("mbdemo.$name.$key").getOrElse(default)
+    providers.gradleProperty("mbdemo.$name.$key").orNull
+        ?: googleServices(name, if (name == "prod") "com.mbdemo.app" else "com.mbdemo.app.$name")[key]
+        ?: default
 
 android {
     namespace = "com.mbdemo.app"

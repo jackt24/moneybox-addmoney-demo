@@ -9,8 +9,16 @@ import type { Store } from '../store/store'
  * (never in production). They make tests deterministic: known data, and no waiting
  * for settlement.
  */
-export function testRouter(store: Store, auth: Auth, service: DepositService): Router {
+export function testRouter(store: Store, auth: Auth, service: DepositService, token = ''): Router {
   const router = express.Router()
+
+  // Outside the emulator the API is public, so test routes need a shared token.
+  if (token) {
+    router.use((req, res, next) => {
+      if (req.get('x-test-token') === token) return next()
+      res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Test routes need x-test-token' } })
+    })
+  }
 
   async function seed() {
     for (const c of SEED) {

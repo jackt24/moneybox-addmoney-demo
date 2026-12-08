@@ -23,7 +23,13 @@ export const config = {
   /** Overrides the mock bank URL (otherwise derived from the request host). */
   mockBankUrl: process.env.MOCK_BANK_URL,
   webhookSecret: process.env.MOCK_PLAID_WEBHOOK_SECRET ?? (isEmulator ? 'dev-webhook-secret' : ''),
-  enableTestRoutes: isEmulator || flag('ENABLE_TEST_ROUTES'),
+  /**
+   * Test routes (/test/seed, /test/reset...) are always on in the emulator. In a real project (E1)
+   * they need ENABLE_TEST_ROUTES=true *and* a TEST_ROUTES_TOKEN that every call must send as
+   * x-test-token, because the deployed API is on the public internet.
+   */
+  testRoutesToken: isEmulator ? '' : (process.env.TEST_ROUTES_TOKEN ?? ''),
+  enableTestRoutes: isEmulator || (flag('ENABLE_TEST_ROUTES') && !!process.env.TEST_ROUTES_TOKEN),
   /** PROCESSING deposits clear automatically after this many seconds. */
   autoSettleSeconds: Number(process.env.AUTO_SETTLE_SECONDS ?? 20),
   /** AWAITING_AUTH deposits are abandoned after this many minutes. */

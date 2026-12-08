@@ -12,5 +12,6 @@ first time they appear.
 | 04 | [Android app skeleton](04-android-app-skeleton.md) | Kotlin + Compose with one build flavor per environment, built for Appium from day one |
 | 05 | [The Add Money flow](05-add-money-flow.md) | The screens from the brief, and a state machine for leaving the app and coming back |
 | 06 | [Testing it, and what testing found](06-testing-and-what-we-found.md) | 89 automated tests plus exploratory testing on a device, and six real bugs found |
+| 07 | [Deploying E1](07-deploying-e1.md) | The first real environment: live API, bank page and database in London, test routes locked |
 
 **Next up:** Playwright API and contract tests, Appium + Cucumber, k6, then CI.

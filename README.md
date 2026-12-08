@@ -76,6 +76,26 @@ Open **MB-Demo Dev**, tap a test account chip, then **Add money**.
 | `sam@mbdemo.test` | **Not** eligible for IBT: Weekly Collection only |
 | `jo@mbdemo.test` | Stocks & Shares ISA only, **£100** of ISA allowance left (boundary testing) |
 
+## Environments
+
+| Plan env | Flavor | Backend | Status |
+| --- | --- | --- | --- |
+| Dev | `dev` | Firebase emulators on your PC | ✅ |
+| E1 | `e1` | Firebase project `mbdemo-e1`: [API](https://europe-west2-mbdemo-e1.cloudfunctions.net/api/health), [mock bank](https://mbdemo-e1.web.app) | ✅ live |
+| E2 / E3 | `e2` / `prod` | `mbdemo-e2` / `mbdemo-prod` | not created yet |
+
+Working with E1 (needs `firebase login` with access to the project, plus two gitignored files:
+`backend/functions/.env.mbdemo-e1`, see `.env.example`, and `android/app/src/e1/google-services.json`
+from the Firebase console):
+
+```bash
+npx firebase deploy --project mbdemo-e1
+npm run seed -- e1
+bash scripts/smoke.sh e1
+cd android && ./gradlew installE1Debug
+```
+Test routes on E1 need the `x-test-token` header (`TEST_ROUTES_TOKEN`). See [devblog 07](devblog/07-deploying-e1.md).
+
 ## Running the tests
 
 ```bash

@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-mbdemo"
+    "default": "demo-mbdemo",
+    "e1": "mbdemo-e1"
   }
 }

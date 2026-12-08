@@ -24,7 +24,7 @@ const service = new DepositService(store, new MockPlaidProvider(db, config), sys
 })
 
 const extraRoutes: Array<[string, express.Router]> = [['/mock-plaid', mockPlaidRouter(db, config)]]
-if (config.enableTestRoutes) extraRoutes.push(['/test', testRouter(store, auth, service)])
+if (config.enableTestRoutes) extraRoutes.push(['/test', testRouter(store, auth, service, config.testRoutesToken)])
 
 const app = createApp({
   config,
