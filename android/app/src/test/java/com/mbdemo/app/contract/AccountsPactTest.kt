@@ -17,6 +17,11 @@ import org.junit.Rule
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+// Written by hand by the repo owner (jackt24), following
+// docs/guides/pact-get-accounts.pdf: the first contract in this repo.
+// The other endpoints' contracts (DepositsPactTest) were added afterwards
+// with Claude Code, using this test as the pattern.
 /**
  * Consumer contract test: what the MB-Demo app needs from GET /accounts.
  *

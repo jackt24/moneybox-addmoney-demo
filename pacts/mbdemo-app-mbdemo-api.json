@@ -1,0 +1,1104 @@
+{
+  "consumer": {
+    "name": "mbdemo-app"
+  },
+  "interactions": [
+    {
+      "description": "a request for a deposit that doesn't exist",
+      "providerStates": [
+        {
+          "name": "alex has a Lifetime ISA and a Stocks & Shares ISA"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer test-token"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/deposits/dep_does_not_exist"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "DEPOSIT_NOT_FOUND",
+            "message": "Shown to the customer"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 404
+      }
+    },
+    {
+      "description": "a request for alex's accounts",
+      "providerStates": [
+        {
+          "name": "alex has a Lifetime ISA and a Stocks & Shares ISA"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer test-token"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/accounts"
+      },
+      "response": {
+        "body": {
+          "accounts": [
+            {
+              "balancePence": 527280,
+              "cashBalancePence": 100000,
+              "id": "ss-isa",
+              "investmentBalancePence": 427280,
+              "maxDepositPence": 1700000,
+              "name": "Stocks & Shares ISA",
+              "processingPence": 0,
+              "type": "SS_ISA"
+            }
+          ],
+          "processingTotalPence": 0,
+          "totalValuePence": 807280,
+          "upcomingCollectionPence": 0,
+          "user": {
+            "email": "alex@mbdemo.test",
+            "firstName": "Alex",
+            "ibtEligible": true,
+            "uid": "user-alex"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.accounts": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.accounts[*].balancePence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.accounts[*].cashBalancePence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.accounts[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.accounts[*].investmentBalancePence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.accounts[*].maxDepositPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.accounts[*].name": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.accounts[*].processingPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.accounts[*].type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "LISA|SS_ISA"
+                }
+              ]
+            },
+            "$.processingTotalPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.totalValuePence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.upcomingCollectionPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.user.email": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.user.firstName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.user.ibtEligible": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.user.uid": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request to pay more than alex's Lifetime ISA allowance",
+      "providerStates": [
+        {
+          "name": "alex has a Lifetime ISA and a Stocks & Shares ISA"
+        }
+      ],
+      "request": {
+        "body": {
+          "accountId": "lisa",
+          "amountPence": 400000,
+          "method": "IBT",
+          "returnUrl": "mbdemo-dev://deposit-return"
+        },
+        "headers": {
+          "Authorization": "Bearer test-token",
+          "Content-Type": "application/json; charset=UTF-8",
+          "Idempotency-Key": "9f1c2b7e-4d1a-4c3e-9b8a-2f6d5e4c3b2a"
+        },
+        "matchingRules": {
+          "body": {
+            "$.returnUrl": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "mbdemo(-[a-z0-9]+)?://.+"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            },
+            "Idempotency-Key": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/deposits"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "LISA_LIMIT_EXCEEDED",
+            "message": "Shown to the customer"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 422
+      }
+    },
+    {
+      "description": "a request to pay \u00A350 into alex's Lifetime ISA by bank transfer",
+      "providerStates": [
+        {
+          "name": "alex has a Lifetime ISA and a Stocks & Shares ISA"
+        }
+      ],
+      "request": {
+        "body": {
+          "accountId": "lisa",
+          "amountPence": 5000,
+          "method": "IBT",
+          "returnUrl": "mbdemo-dev://deposit-return"
+        },
+        "headers": {
+          "Authorization": "Bearer test-token",
+          "Content-Type": "application/json; charset=UTF-8",
+          "Idempotency-Key": "9f1c2b7e-4d1a-4c3e-9b8a-2f6d5e4c3b2a"
+        },
+        "matchingRules": {
+          "body": {
+            "$.returnUrl": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "mbdemo(-[a-z0-9]+)?://.+"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            },
+            "Idempotency-Key": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/deposits"
+      },
+      "response": {
+        "body": {
+          "deposit": {
+            "accountId": "lisa",
+            "accountType": "LISA",
+            "amountPence": 5000,
+            "authUrl": "https://bank.example/authorise/pay_1",
+            "createdAt": "2026-12-08T10:00:00.000Z",
+            "destination": "CASH",
+            "id": "dep_contract_1",
+            "method": "IBT",
+            "status": "AWAITING_AUTH"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.deposit.accountId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.accountType": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "LISA|SS_ISA"
+                }
+              ]
+            },
+            "$.deposit.amountPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.deposit.authUrl": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "https?://.+"
+                }
+              ]
+            },
+            "$.deposit.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T.+"
+                }
+              ]
+            },
+            "$.deposit.destination": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CASH|INVESTMENT"
+                }
+              ]
+            },
+            "$.deposit.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.method": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "IBT|COLLECTION"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      }
+    },
+    {
+      "description": "a request for one of alex's deposits",
+      "providerStates": [
+        {
+          "name": "alex has deposit dep_contract_1 waiting for bank approval"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer test-token"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/deposits/dep_contract_1"
+      },
+      "response": {
+        "body": {
+          "deposit": {
+            "accountId": "lisa",
+            "accountType": "LISA",
+            "amountPence": 5000,
+            "authUrl": "https://bank.example/authorise/pay_1",
+            "createdAt": "2026-12-08T10:00:00.000Z",
+            "destination": "CASH",
+            "id": "dep_contract_1",
+            "method": "IBT",
+            "status": "AWAITING_AUTH"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.deposit.accountId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.accountType": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "LISA|SS_ISA"
+                }
+              ]
+            },
+            "$.deposit.amountPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.deposit.authUrl": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "https?://.+"
+                }
+              ]
+            },
+            "$.deposit.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T.+"
+                }
+              ]
+            },
+            "$.deposit.destination": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CASH|INVESTMENT"
+                }
+              ]
+            },
+            "$.deposit.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.method": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "IBT|COLLECTION"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request to cancel a deposit waiting for bank approval",
+      "providerStates": [
+        {
+          "name": "alex has deposit dep_contract_1 waiting for bank approval"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer test-token"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/deposits/dep_contract_1/cancel"
+      },
+      "response": {
+        "body": {
+          "deposit": {
+            "accountId": "lisa",
+            "accountType": "LISA",
+            "amountPence": 5000,
+            "createdAt": "2026-12-08T10:00:00.000Z",
+            "destination": "CASH",
+            "id": "dep_contract_1",
+            "method": "IBT",
+            "status": "ABANDONED"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.deposit.accountId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.accountType": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "LISA|SS_ISA"
+                }
+              ]
+            },
+            "$.deposit.amountPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.deposit.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T.+"
+                }
+              ]
+            },
+            "$.deposit.destination": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CASH|INVESTMENT"
+                }
+              ]
+            },
+            "$.deposit.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.method": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "IBT|COLLECTION"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a bank transfer request while the bank connection is down",
+      "providerStates": [
+        {
+          "name": "alex is signed in and the bank connection is down"
+        }
+      ],
+      "request": {
+        "body": {
+          "accountId": "lisa",
+          "amountPence": 5000,
+          "method": "IBT",
+          "returnUrl": "mbdemo-dev://deposit-return"
+        },
+        "headers": {
+          "Authorization": "Bearer test-token",
+          "Content-Type": "application/json; charset=UTF-8",
+          "Idempotency-Key": "9f1c2b7e-4d1a-4c3e-9b8a-2f6d5e4c3b2a"
+        },
+        "matchingRules": {
+          "body": {
+            "$.returnUrl": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "mbdemo(-[a-z0-9]+)?://.+"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            },
+            "Idempotency-Key": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/deposits"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "PROVIDER_UNAVAILABLE",
+            "message": "Shown to the customer"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 502
+      }
+    },
+    {
+      "description": "a bank transfer request from a customer who isn't eligible",
+      "providerStates": [
+        {
+          "name": "sam is not eligible for instant bank transfer"
+        }
+      ],
+      "request": {
+        "body": {
+          "accountId": "lisa",
+          "amountPence": 5000,
+          "method": "IBT",
+          "returnUrl": "mbdemo-dev://deposit-return"
+        },
+        "headers": {
+          "Authorization": "Bearer test-token",
+          "Content-Type": "application/json; charset=UTF-8",
+          "Idempotency-Key": "9f1c2b7e-4d1a-4c3e-9b8a-2f6d5e4c3b2a"
+        },
+        "matchingRules": {
+          "body": {
+            "$.returnUrl": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "mbdemo(-[a-z0-9]+)?://.+"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            },
+            "Idempotency-Key": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/deposits"
+      },
+      "response": {
+        "body": {
+          "error": {
+            "code": "USER_NOT_ELIGIBLE",
+            "message": "Shown to the customer"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.error.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 403
+      }
+    },
+    {
+      "description": "a request to add \u00A325 to sam's Lifetime ISA in the weekly collection",
+      "providerStates": [
+        {
+          "name": "sam is not eligible for instant bank transfer"
+        }
+      ],
+      "request": {
+        "body": {
+          "accountId": "lisa",
+          "amountPence": 2500,
+          "method": "COLLECTION"
+        },
+        "headers": {
+          "Authorization": "Bearer test-token",
+          "Content-Type": "application/json; charset=UTF-8",
+          "Idempotency-Key": "9f1c2b7e-4d1a-4c3e-9b8a-2f6d5e4c3b2a"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer .+"
+                }
+              ]
+            },
+            "Idempotency-Key": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/deposits"
+      },
+      "response": {
+        "body": {
+          "deposit": {
+            "accountId": "lisa",
+            "accountType": "LISA",
+            "amountPence": 5000,
+            "createdAt": "2026-12-08T10:00:00.000Z",
+            "destination": "CASH",
+            "id": "dep_contract_1",
+            "method": "COLLECTION",
+            "status": "SCHEDULED"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.deposit.accountId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.accountType": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "LISA|SS_ISA"
+                }
+              ]
+            },
+            "$.deposit.amountPence": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.deposit.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T.+"
+                }
+              ]
+            },
+            "$.deposit.destination": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "CASH|INVESTMENT"
+                }
+              ]
+            },
+            "$.deposit.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.deposit.method": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "IBT|COLLECTION"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "mbdemo-api"
+  }
+}

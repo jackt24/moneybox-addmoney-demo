@@ -38,7 +38,7 @@ jobs:
 
       - name: Run the Pact consumer test
         working-directory: android
-        run: ./gradlew :app:testDevDebugUnitTest --tests "*AccountsPactTest*" --console=plain
+        run: ./gradlew :app:testDevDebugUnitTest --tests "com.mbdemo.app.contract.*" --console=plain
 
       - name: Upload the contract
         uses: actions/upload-artifact@v4
