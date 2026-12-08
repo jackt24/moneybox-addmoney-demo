@@ -4,12 +4,15 @@
   "description": "Demo Add Money (IBT) app + backend used to demonstrate a QA tech stack",
   "scripts": {
     "build:functions": "npm --prefix backend/functions run build",
-    "emulators": "npm run build:functions && firebase emulators:start --project demo-mbdemo",
+    "emulators": "npm run build:functions && node scripts/copy-openapi.mjs && firebase emulators:start --project demo-mbdemo",
     "seed": "node scripts/seed.mjs",
     "android:reverse": "node scripts/android-reverse.mjs",
-    "test:backend": "npm --prefix backend/functions test"
+    "test:backend": "npm --prefix backend/functions test",
+    "docs:lint": "redocly lint backend/openapi.yaml",
+    "docs:copy": "node scripts/copy-openapi.mjs"
   },
   "devDependencies": {
+    "@redocly/cli": "^2.88.0",
     "firebase-tools": "^15.38.1"
   }
 }

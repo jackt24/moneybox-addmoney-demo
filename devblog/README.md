@@ -15,4 +15,6 @@ first time they appear.
 | 07 | [Deploying E1](07-deploying-e1.md) | The first real environment: live API, bank page and database in London, test routes locked |
 | 08 | [Making it available to anyone](08-making-it-available.md) | A signed APK on GitHub Releases, a short download link, and a nightly reset of the shared demo data |
 
-**Next up:** Playwright API and contract tests, Appium + Cucumber, k6, then CI.
+| 09 | [OpenAPI, Swagger UI and Postman](09-openapi-swagger-and-postman.md) | Every endpoint described, browsable and callable at /docs, kept honest by a test; Postman exercises leading to Pact |
+
+**Next up:** Pact contract tests, Playwright API tests, Appium + Cucumber, k6, then CI.

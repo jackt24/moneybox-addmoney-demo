@@ -1,5 +1,8 @@
 # Payment provider contract
 
+> Our own API is described in [`../openapi.yaml`](../openapi.yaml). Its `WebhookEvent` schema mirrors
+> `webhook-event.schema.json` below: keep them in step.
+
 These JSON Schemas describe everything that crosses the boundary between our backend and the
 open banking provider (Plaid in the real project, `MockPlaidProvider` here). They are the target for
 the later **contract tests**: if the provider (or our mock) changes shape, the tests fail before production does.

@@ -1,0 +1,7 @@
+# Lint settings for backend/openapi.yaml (npm run docs:lint)
+extends:
+  - recommended
+rules:
+  info-license: off            # a private demo, not published for reuse
+  operation-4xx-response:      # /health has no error responses by design
+    severity: warn

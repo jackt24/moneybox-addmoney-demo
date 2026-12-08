@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MB-Demo API docs</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css">
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #fafafa; }
+    .token { max-width: 1460px; margin: 0 auto; padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 8px;
+             align-items: center; border-bottom: 1px solid #e5e5e5; background: #fff; }
+    .token strong { margin-right: 8px; }
+    .token input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; min-width: 190px; }
+    .token button { padding: 6px 14px; border: 0; border-radius: 4px; background: #3d2d8f; color: #fff; cursor: pointer; }
+    .token button.secondary { background: #e9e6f7; color: #3d2d8f; }
+    #status { font-size: 13px; color: #555; flex-basis: 100%; }
+    #status.ok { color: #1a7f37; } #status.err { color: #c62828; }
+  </style>
+</head>
+<body>
+  <div class="token">
+    <strong>1. Get a token</strong>
+    <input id="email" value="alex@mbdemo.test" aria-label="Email">
+    <input id="password" value="Passw0rd!" type="password" aria-label="Password">
+    <button id="signin">Sign in &amp; authorise</button>
+    <button id="copy" class="secondary" disabled>Copy token (for Postman)</button>
+    <div id="status">Signs in to <span id="authTarget"></span>, then fills in "Authorize" for you. Tokens last 1 hour.
+      Then pick a server below, open an operation and click <em>Try it out</em>.</div>
+  </div>
+  <div id="swagger"></div>
+
+  <!-- Written at deploy time by scripts/copy-openapi.mjs (gitignored): the E1 web API key. -->
+  <script src="config.js" onerror="window.MBDEMO_CONFIG = {}"></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.3.3/dist/js-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"></script>
+  <script>
+    const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
+    const config = window.MBDEMO_CONFIG || {}
+    const signInUrl = local
+      ? 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake'
+      : `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${config.apiKey}`
+    document.getElementById('authTarget').textContent = local ? 'the local Auth emulator' : 'E1 Firebase Auth'
+
+    let ui
+    let token = ''
+    const status = (text, cls = '') => {
+      const el = document.getElementById('status')
+      el.textContent = text
+      el.className = cls
+    }
+
+    // no-cache: always revalidate, so a new deploy's spec is picked up (and never a cached 404 page)
+    fetch('openapi.yaml', { cache: 'no-cache' })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.text()
+      })
+      .then((text) => {
+        const spec = jsyaml.load(text)
+        // Show the server this page was opened from first (Dev when local, E1 otherwise).
+        const rank = (server) => (server.url.includes('127.0.0.1') === local ? 0 : 1)
+        spec.servers.sort((a, b) => rank(a) - rank(b))
+        ui = SwaggerUIBundle({
+          spec,
+          dom_id: '#swagger',
+          deepLinking: true,
+          persistAuthorization: true,
+          displayRequestDuration: true,
+          tryItOutEnabled: false,
+        })
+      })
+      .catch((e) => status(`Could not load openapi.yaml: ${e}`, 'err'))
+
+    document.getElementById('signin').onclick = async () => {
+      if (!ui) return status('The API docs have not loaded yet. Reload the page.', 'err')
+      if (!local && !config.apiKey) return status('No E1 API key in config.js. Deploy with scripts/copy-openapi.mjs.', 'err')
+      status('Signing in...')
+      try {
+        const res = await fetch(signInUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value,
+            returnSecureToken: true,
+          }),
+        })
+        const body = await res.json()
+        if (!res.ok) throw new Error(body.error?.message || res.status)
+        token = body.idToken
+        ui.authActions.authorize({
+          bearerAuth: { name: 'bearerAuth', schema: { type: 'http', scheme: 'bearer' }, value: token },
+        })
+        document.getElementById('copy').disabled = false
+        status(`Signed in as ${body.email}. "Authorize" is filled in for the App API. Token valid for 1 hour.`, 'ok')
+      } catch (e) {
+        status(`Sign-in failed: ${e.message}`, 'err')
+      }
+    }
+
+    document.getElementById('copy').onclick = async () => {
+      await navigator.clipboard.writeText(token)
+      status('Token copied. In Postman: Authorization → Bearer Token, or set it as {{idToken}}.', 'ok')
+    }
+  </script>
+</body>
+</html>

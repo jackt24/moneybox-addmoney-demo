@@ -1,0 +1,673 @@
+openapi: 3.1.0
+info:
+  title: MB-Demo API
+  version: 0.1.0
+  summary: Add Money by Instant Bank Transfer (IBT), plus the mock open-banking provider.
+  description: |
+    The REST API behind the MB-Demo Android app. One Cloud Function serves all of it.
+
+    **Money is always integer pence**: `20000` = £200.00.
+
+    **Errors** always have the same shape: `{"error": {"code": "...", "message": "...", "details": {...}}}`.
+    Test the `code`, not the message wording.
+
+    **Signing in:** the app routes need a Firebase ID token. Get one by POSTing
+    `{"email": "alex@mbdemo.test", "password": "Passw0rd!", "returnSecureToken": true}` to
+    Identity Toolkit `accounts:signInWithPassword`, then send `Authorization: Bearer <idToken>`.
+    - Dev: `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake`
+    - E1: `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=<E1 web API key>`
+
+    The docs page (`/docs/`) has a "Get a token" box that does this for you.
+
+    Test customers (password `Passw0rd!`): `alex@mbdemo.test` (eligible), `sam@mbdemo.test`
+    (not eligible for IBT), `jo@mbdemo.test` (nearly at the £20,000 ISA allowance).
+
+    This file is checked against the real API by `backend/functions/test/openapi.test.ts`.
+servers:
+  - url: https://europe-west2-mbdemo-e1.cloudfunctions.net/api
+    description: E1 (live, shared demo data reset nightly)
+  - url: http://127.0.0.1:5001/demo-mbdemo/europe-west2/api
+    description: Dev (local Firebase emulators)
+tags:
+  - name: App API
+    description: Called by the MB-Demo app with the customer's Firebase ID token.
+  - name: Provider webhook
+    description: Called by the payment provider (Plaid in real life, Mock Plaid here). Authenticated by HMAC signature.
+  - name: Mock Plaid
+    description: The stand-in provider. The mock bank page calls these when the customer decides.
+  - name: Test support
+    description: Make tests deterministic. Always on in the emulator; on E1 they need the `x-test-token` header. Never in production.
+security: []
+
+paths:
+  /health:
+    get:
+      tags: [App API]
+      operationId: getHealth
+      summary: Is the API up?
+      responses:
+        '200':
+          description: 'Always `{"ok": true}` when the function is running.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /accounts:
+    get:
+      tags: [App API]
+      operationId: getAccounts
+      summary: Home screen data
+      description: |
+        Balances, the "£X processing" pill total, upcoming collection, the most each account can take
+        right now, and the 10 most recent deposits. Reading this also runs housekeeping: PROCESSING
+        deposits older than 20s are settled, and AWAITING_AUTH ones older than 15 minutes are abandoned.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The customer's overview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overview' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /deposits:
+    post:
+      tags: [App API]
+      operationId: createDeposit
+      summary: Start a deposit
+      description: |
+        - `method: IBT` creates the deposit, asks the provider for a bank `authUrl`, and returns `AWAITING_AUTH`.
+          Open `authUrl` to approve at the mock bank.
+        - `method: COLLECTION` adds the amount to the next Weekly Collection and returns `SCHEDULED`.
+
+        **Idempotency:** the same `Idempotency-Key` (per customer) always returns the same deposit, with
+        `200` instead of `201`. Reusing a key for a *different* request is `422 IDEMPOTENCY_KEY_REUSED`.
+
+        **Destination:** Stocks & Shares ISA deposits go to `CASH` unless `INVESTMENT` is asked for.
+        Lifetime ISA deposits are always `CASH`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDepositRequest' }
+            examples:
+              ssIsaInvestment:
+                summary: £200 IBT to the S&S ISA investments (BDD scenario 3)
+                value: { accountId: ss-isa, amountPence: 20000, method: IBT, destination: INVESTMENT, returnUrl: 'mbdemo-e1://payment-return' }
+              ssIsaDefault:
+                summary: £200 IBT to the S&S ISA, no destination (defaults to CASH, scenario 4)
+                value: { accountId: ss-isa, amountPence: 20000, method: IBT, returnUrl: 'mbdemo-e1://payment-return' }
+              lisa:
+                summary: £200 IBT to the Lifetime ISA (scenario 1)
+                value: { accountId: lisa, amountPence: 20000, method: IBT, returnUrl: 'mbdemo-e1://payment-return' }
+              collection:
+                summary: £25 added to the next Weekly Collection
+                value: { accountId: lisa, amountPence: 2500, method: COLLECTION }
+      responses:
+        '201':
+          description: A new deposit was created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositResponse' }
+        '200':
+          description: Replay. This Idempotency-Key was already used for this same request; the original deposit is returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositResponse' }
+        '400':
+          description: '`IDEMPOTENCY_KEY_REQUIRED`, `VALIDATION_FAILED` or `AMOUNT_INVALID` (not a whole number of pence).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: '`USER_NOT_ELIGIBLE`: this customer cannot use instant bank transfer.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404':
+          description: '`ACCOUNT_NOT_FOUND`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422':
+          description: |
+            `AMOUNT_TOO_LOW` (details.minPence), `LISA_LIMIT_EXCEEDED` / `ISA_LIMIT_EXCEEDED` (details.remainingPence),
+            `DESTINATION_NOT_ALLOWED` (INVESTMENT on a Lifetime ISA) or `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              example: { error: { code: AMOUNT_TOO_LOW, message: The minimum deposit is £1.00, details: { minPence: 100 } } }
+        '502':
+          description: '`PROVIDER_UNAVAILABLE`: the payment provider failed; the deposit is marked ABANDONED.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /deposits/{id}:
+    get:
+      tags: [App API]
+      operationId: getDeposit
+      summary: Where has a deposit got to?
+      description: The app polls this after the customer returns from their bank. Another customer's deposit gives the same 404 as a missing one.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/DepositId' }]
+      responses:
+        '200':
+          description: The deposit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/DepositNotFound' }
+
+  /deposits/{id}/cancel:
+    post:
+      tags: [App API]
+      operationId: cancelDeposit
+      summary: The customer gave up at the bank step
+      description: Moves an AWAITING_AUTH deposit to ABANDONED. Cancelling an already-abandoned deposit is a no-op.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/DepositId' }]
+      responses:
+        '200':
+          description: The deposit after cancelling.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/DepositNotFound' }
+        '409':
+          description: '`INVALID_TRANSITION`: e.g. the deposit is already PROCESSING or CLEARED.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /webhooks/payment-provider:
+    post:
+      tags: [Provider webhook]
+      operationId: receiveProviderWebhook
+      summary: The provider reports the bank's answer
+      description: |
+        Signed: `x-mock-plaid-signature` = hex HMAC-SHA256 of the **raw body** with the shared secret
+        (`dev-webhook-secret` in the emulator). Each `eventId` is processed once; a resend returns
+        `duplicate: true`. An AUTHORISED event for an ABANDONED deposit is still credited (a late approval).
+
+        Swagger UI can't sign requests, so use Postman (a pre-request script) or `scripts/smoke.sh` for this one.
+      security: [{ webhookSignature: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookEvent' }
+      responses:
+        '200':
+          description: Received.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookAck' }
+        '400':
+          description: '`VALIDATION_FAILED`: the body does not match the contract.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: '`INVALID_SIGNATURE`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404': { $ref: '#/components/responses/DepositNotFound' }
+
+  /mock-plaid/payments/{id}:
+    get:
+      tags: [Mock Plaid]
+      operationId: getMockPayment
+      summary: The payment as the bank page shows it
+      parameters: [{ $ref: '#/components/parameters/PaymentId' }]
+      responses:
+        '200':
+          description: The payment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MockPayment' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /mock-plaid/payments/{id}/decision:
+    post:
+      tags: [Mock Plaid]
+      operationId: decideMockPayment
+      summary: The customer approves, rejects or cancels at their bank
+      description: |
+        Records the decision, sends our API the signed webhook, and returns the deep link the bank page
+        sends the customer back to. Only the first decision counts; later ones return the existing status.
+      parameters: [{ $ref: '#/components/parameters/PaymentId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MockDecisionRequest' }
+            example: { decision: APPROVE }
+      responses:
+        '200':
+          description: The decision was recorded (or had already been made).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MockDecisionResponse' }
+        '400':
+          description: '`VALIDATION_FAILED`: decision must be APPROVE, REJECT or CANCEL.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /test/seed:
+    post:
+      tags: [Test support]
+      operationId: seedTestData
+      summary: Create the test customers (keeps existing data)
+      security: [{}, { testToken: [] }]
+      responses:
+        '200':
+          description: Seeded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeedResponse' }
+        '403': { $ref: '#/components/responses/TestForbidden' }
+
+  /test/reset:
+    post:
+      tags: [Test support]
+      operationId: resetTestData
+      summary: Wipe all data and re-seed the test customers
+      security: [{}, { testToken: [] }]
+      responses:
+        '200':
+          description: Reset and seeded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetResponse' }
+        '403': { $ref: '#/components/responses/TestForbidden' }
+
+  /test/settle/{id}:
+    post:
+      tags: [Test support]
+      operationId: settleDeposit
+      summary: Clear a PROCESSING deposit now instead of waiting 20 seconds
+      security: [{}, { testToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/DepositId' }]
+      responses:
+        '200':
+          description: The deposit, now CLEARED (settling a CLEARED deposit again is a no-op).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositResponse' }
+        '403': { $ref: '#/components/responses/TestForbidden' }
+        '404': { $ref: '#/components/responses/DepositNotFound' }
+        '409':
+          description: '`INVALID_TRANSITION`: only PROCESSING deposits can be settled.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /test/ledger/{uid}:
+    get:
+      tags: [Test support]
+      operationId: getLedger
+      summary: A customer's ledger entries (one per settled deposit)
+      security: [{}, { testToken: [] }]
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema: { type: string }
+          example: user-alex
+      responses:
+        '200':
+          description: The ledger.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerResponse' }
+        '403': { $ref: '#/components/responses/TestForbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID token (JWT)
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: x-mock-plaid-signature
+      description: Hex HMAC-SHA256 of the raw request body using the shared webhook secret.
+    testToken:
+      type: apiKey
+      in: header
+      name: x-test-token
+      description: Needed for test routes on E1 (TEST_ROUTES_TOKEN). Not needed in the emulator.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: One per deposit attempt (max 100 chars). Resend the same key only when retrying after a network error.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+      example: 3f6c2a5e-7d1b-4a8e-9a43-1f0f5b2c9d10
+    DepositId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^dep_[a-f0-9]{24}$' }
+      example: dep_8ec642892fc5ce36c3781504
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      description: The deposit's `providerPaymentId`.
+      schema: { type: string }
+      example: mockpay_eb5e51f0-4404-49a9-99d0-d00aec00dc92
+
+  responses:
+    Unauthenticated:
+      description: '`UNAUTHENTICATED`: missing, invalid or expired bearer token.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: { error: { code: UNAUTHENTICATED, message: Missing bearer token } }
+    DepositNotFound:
+      description: '`DEPOSIT_NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: '`NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    TestForbidden:
+      description: '`FORBIDDEN`: on E1, the `x-test-token` header is missing or wrong.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  schemas:
+    Pence:
+      type: integer
+      description: An amount of money in pence (20000 = £200.00).
+      examples: [20000]
+    Timestamp:
+      type: string
+      format: date-time
+      examples: ['2026-12-08T14:07:05.332Z']
+    AccountType:
+      type: string
+      enum: [LISA, SS_ISA]
+    Destination:
+      type: string
+      enum: [CASH, INVESTMENT]
+      description: Which part of the account the money lands in.
+    Method:
+      type: string
+      enum: [IBT, COLLECTION]
+      description: IBT = instant bank transfer now; COLLECTION = add to the next Weekly Collection.
+    DepositStatus:
+      type: string
+      enum: [CREATED, AWAITING_AUTH, PROCESSING, CLEARED, REJECTED, ABANDONED, SCHEDULED]
+      description: |
+        CREATED → AWAITING_AUTH (at the bank) → PROCESSING (approved; the pill) → CLEARED (credited).
+        Or REJECTED (bank declined) / ABANDONED (cancelled or timed out). SCHEDULED is for Weekly Collection.
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_FAILED
+        - AMOUNT_TOO_LOW
+        - AMOUNT_INVALID
+        - LISA_LIMIT_EXCEEDED
+        - ISA_LIMIT_EXCEEDED
+        - DESTINATION_NOT_ALLOWED
+        - USER_NOT_ELIGIBLE
+        - ACCOUNT_NOT_FOUND
+        - DEPOSIT_NOT_FOUND
+        - IDEMPOTENCY_KEY_REQUIRED
+        - IDEMPOTENCY_KEY_REUSED
+        - INVALID_TRANSITION
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - INVALID_SIGNATURE
+        - NOT_FOUND
+        - PROVIDER_UNAVAILABLE
+        - INTERNAL
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string, description: Human-readable. Do not assert on the wording. }
+            details: { type: object, description: 'Extra facts, e.g. minPence or remainingPence.' }
+
+    Health:
+      type: object
+      required: [ok]
+      additionalProperties: false
+      properties:
+        ok: { type: boolean, const: true }
+
+    Overview:
+      type: object
+      required: [user, totalValuePence, processingTotalPence, upcomingCollectionPence, accounts, recentDeposits]
+      additionalProperties: false
+      properties:
+        user:
+          type: object
+          required: [uid, email, firstName, ibtEligible]
+          additionalProperties: false
+          properties:
+            uid: { type: string, examples: [user-alex] }
+            email: { type: string, format: email }
+            firstName: { type: string }
+            ibtEligible: { type: boolean, description: Whether "Deposit instantly" is offered. }
+        totalValuePence: { $ref: '#/components/schemas/Pence' }
+        processingTotalPence:
+          $ref: '#/components/schemas/Pence'
+          description: The "£X processing" pill. Sum of PROCESSING deposits.
+        upcomingCollectionPence: { $ref: '#/components/schemas/Pence' }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/AccountSummary' }
+        recentDeposits:
+          type: array
+          maxItems: 10
+          description: Newest first.
+          items: { $ref: '#/components/schemas/Deposit' }
+
+    AccountSummary:
+      type: object
+      required: [id, type, name, cashBalancePence, investmentBalancePence, balancePence, processingPence, maxDepositPence]
+      additionalProperties: false
+      properties:
+        id: { type: string, examples: [ss-isa] }
+        type: { $ref: '#/components/schemas/AccountType' }
+        name: { type: string, examples: [Stocks & Shares ISA] }
+        cashBalancePence: { $ref: '#/components/schemas/Pence' }
+        investmentBalancePence: { $ref: '#/components/schemas/Pence' }
+        balancePence:
+          $ref: '#/components/schemas/Pence'
+          description: cash + investment
+        processingPence: { $ref: '#/components/schemas/Pence' }
+        maxDepositPence:
+          $ref: '#/components/schemas/Pence'
+          description: The most this account can take right now (allowances, counting pending deposits).
+
+    CreateDepositRequest:
+      type: object
+      required: [accountId, amountPence, method]
+      properties:
+        accountId: { type: string, examples: [ss-isa] }
+        amountPence:
+          type: integer
+          minimum: 100
+          description: Whole pence; at least 100 (£1). Allowance limits are checked by the server.
+        method: { $ref: '#/components/schemas/Method' }
+        destination:
+          description: S&S ISA only. Leave out (or null) to default to CASH. INVESTMENT on a LISA is rejected.
+          oneOf:
+            - { $ref: '#/components/schemas/Destination' }
+            - { type: 'null' }
+        returnUrl:
+          type: string
+          pattern: '^mbdemo(-[a-z0-9]+)?://'
+          description: Deep link the bank sends the customer back to (IBT).
+          examples: ['mbdemo-e1://payment-return']
+
+    StatusChange:
+      type: object
+      required: [status, at]
+      additionalProperties: false
+      properties:
+        status: { $ref: '#/components/schemas/DepositStatus' }
+        at: { $ref: '#/components/schemas/Timestamp' }
+        reason:
+          type: string
+          description: e.g. cancelled_by_customer, timeout, late_approval, provider_error
+
+    Deposit:
+      type: object
+      required: [id, uid, accountId, accountType, amountPence, destination, method, status, idempotencyKey, createdAt, updatedAt, history]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: '^dep_[a-f0-9]{24}$', description: Derived from the customer and the Idempotency-Key. }
+        uid: { type: string }
+        accountId: { type: string }
+        accountType: { $ref: '#/components/schemas/AccountType' }
+        amountPence: { $ref: '#/components/schemas/Pence' }
+        destination: { $ref: '#/components/schemas/Destination' }
+        method: { $ref: '#/components/schemas/Method' }
+        status: { $ref: '#/components/schemas/DepositStatus' }
+        idempotencyKey: { type: string }
+        returnUrl: { type: string }
+        providerPaymentId: { type: string, description: Set once the provider has created the payment (IBT). }
+        authUrl: { type: string, format: uri, description: Open this to approve at the bank (IBT). }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        history:
+          type: array
+          description: Every status the deposit has been through, oldest first.
+          items: { $ref: '#/components/schemas/StatusChange' }
+
+    DepositResponse:
+      type: object
+      required: [deposit]
+      additionalProperties: false
+      properties:
+        deposit: { $ref: '#/components/schemas/Deposit' }
+
+    WebhookEvent:
+      # Mirrors backend/contracts/webhook-event.schema.json (the provider contract). Keep them in step.
+      type: object
+      required: [eventId, providerPaymentId, status]
+      additionalProperties: false
+      properties:
+        eventId: { type: string, minLength: 1, description: Unique per event; a resend reuses the id. }
+        providerPaymentId: { type: string, minLength: 1 }
+        status: { type: string, enum: [AUTHORISED, REJECTED, CANCELLED] }
+
+    WebhookAck:
+      oneOf:
+        - type: object
+          required: [received, status]
+          additionalProperties: false
+          properties:
+            received: { const: true }
+            status: { $ref: '#/components/schemas/DepositStatus' }
+        - type: object
+          required: [received, duplicate]
+          additionalProperties: false
+          properties:
+            received: { const: true }
+            duplicate: { const: true }
+
+    MockPayment:
+      type: object
+      required: [id, amountPence, payee, status]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        amountPence: { $ref: '#/components/schemas/Pence' }
+        payee: { type: string, examples: [MB-Demo] }
+        status: { $ref: '#/components/schemas/MockPaymentStatus' }
+
+    MockPaymentStatus:
+      type: string
+      enum: [PENDING, AUTHORISED, REJECTED, CANCELLED]
+
+    MockDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, REJECT, CANCEL] }
+
+    MockDecisionResponse:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { $ref: '#/components/schemas/MockPaymentStatus' }
+        returnUrl:
+          type: string
+          description: The deep link back to the app, with depositId and result (approved / rejected / cancelled).
+          examples: ['mbdemo-e1://payment-return?depositId=dep_8ec642892fc5ce36c3781504&result=approved']
+
+    SeededCustomer:
+      type: object
+      required: [uid, email, password, note]
+      additionalProperties: false
+      properties:
+        uid: { type: string }
+        email: { type: string, format: email }
+        password: { type: string }
+        note: { type: string }
+
+    SeedResponse:
+      type: object
+      required: [seeded]
+      additionalProperties: false
+      properties:
+        seeded: { type: array, items: { $ref: '#/components/schemas/SeededCustomer' } }
+
+    ResetResponse:
+      type: object
+      required: [reset, seeded]
+      additionalProperties: false
+      properties:
+        reset: { const: true }
+        seeded: { type: array, items: { $ref: '#/components/schemas/SeededCustomer' } }
+
+    LedgerEntry:
+      type: object
+      required: [id, depositId, uid, accountId, destination, amountPence, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        depositId: { type: string }
+        uid: { type: string }
+        accountId: { type: string }
+        destination: { $ref: '#/components/schemas/Destination' }
+        amountPence: { $ref: '#/components/schemas/Pence' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+
+    LedgerResponse:
+      type: object
+      required: [ledger]
+      additionalProperties: false
+      properties:
+        ledger: { type: array, items: { $ref: '#/components/schemas/LedgerEntry' } }

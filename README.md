@@ -139,6 +139,11 @@ bash scripts/smoke.sh                                  # API smoke check against
 
 ## API
 
+📖 **Interactive docs (Swagger UI): https://mbdemo-e1.web.app/docs/** (locally: http://127.0.0.1:5002/docs/).
+The full description is [`backend/openapi.yaml`](backend/openapi.yaml): import it into Postman
+(Import → `https://mbdemo-e1.web.app/docs/openapi.yaml`). `npm run docs:lint` validates it, and
+`backend/functions/test/openapi.test.ts` checks the real API matches it. See [devblog 09](devblog/09-openapi-swagger-and-postman.md).
+
 All under `http://127.0.0.1:5001/demo-mbdemo/europe-west2/api` locally. Customer routes need
 `Authorization: Bearer <Firebase ID token>`.
 
@@ -149,7 +154,8 @@ All under `http://127.0.0.1:5001/demo-mbdemo/europe-west2/api` locally. Customer
 | GET | `/deposits/{id}` | Status: `AWAITING_AUTH → PROCESSING → CLEARED`, or `REJECTED` / `ABANDONED` |
 | POST | `/deposits/{id}/cancel` | Customer gave up |
 | POST | `/webhooks/payment-provider` | Provider only, HMAC-signed (`x-mock-plaid-signature`) |
-| POST | `/test/reset`, `/test/seed`, `/test/settle/{id}` | Emulator / E1 only |
+| POST | `/test/reset`, `/test/seed`, `/test/settle/{id}`; GET `/test/ledger/{uid}` | Emulator / E1 only (E1 needs `x-test-token`) |
+| GET / POST | `/mock-plaid/payments/{id}`, `/mock-plaid/payments/{id}/decision` | The mock bank page's calls |
 
 Errors always look like `{"error": {"code": "LISA_LIMIT_EXCEEDED", "message": "..."}}`.
 

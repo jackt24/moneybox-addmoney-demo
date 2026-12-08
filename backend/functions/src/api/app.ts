@@ -36,6 +36,23 @@ export function createApp(deps: AppDeps) {
   app.disable('x-powered-by')
   app.use(express.json())
 
+  // CORS for the Swagger UI docs page (/docs on Hosting), so "Try it out" works from the browser.
+  // Only the configured origins; the mock Plaid router sets its own, wider, CORS for the bank page.
+  app.use((req, res, next) => {
+    const origin = req.get('origin')
+    if (origin && config.docsOrigins.includes(origin)) {
+      res.set('Access-Control-Allow-Origin', origin)
+      res.set('Vary', 'Origin')
+      res.set('Access-Control-Allow-Headers', 'authorization, content-type, idempotency-key, x-test-token')
+      res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+      if (req.method === 'OPTIONS') {
+        res.status(204).end()
+        return
+      }
+    }
+    next()
+  })
+
   /** Middleware: Firebase ID token in "Authorization: Bearer <token>" -> req.uid */
   const authed = (req: Request, _res: Response, next: NextFunction) => {
     const header = req.get('authorization') ?? ''

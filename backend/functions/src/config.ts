@@ -20,6 +20,17 @@ export const config = {
    * from the request: emulator URLs are /<project>/<region>/api/..., cloudfunctions.net URLs are /api/...
    */
   publicApiPath: process.env.PUBLIC_API_PATH ?? (isEmulator ? `/${projectId}/${region}/api` : '/api'),
+  /**
+   * Web pages allowed to call the API from a browser (CORS): the Swagger UI docs on Hosting.
+   * Apps, Postman and server-to-server calls don't need this.
+   */
+  docsOrigins: (
+    process.env.DOCS_ORIGINS ??
+    `https://${projectId}.web.app,https://${projectId}.firebaseapp.com,http://127.0.0.1:5002,http://localhost:5002`
+  )
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
   /** Overrides the mock bank URL (otherwise derived from the request host). */
   mockBankUrl: process.env.MOCK_BANK_URL,
   webhookSecret: process.env.MOCK_PLAID_WEBHOOK_SECRET ?? (isEmulator ? 'dev-webhook-secret' : ''),

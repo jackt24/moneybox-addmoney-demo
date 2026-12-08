@@ -14,7 +14,14 @@
   },
   "hosting": {
     "public": "mock-bank",
+    "predeploy": ["node scripts/copy-openapi.mjs"],
     "ignore": ["firebase.json", "**/.*"],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ],
     "redirects": [
       { "source": "/download", "destination": "https://github.com/jackt24/moneybox-addmoney-demo/releases/latest/download/mbdemo-e1.apk", "type": 302 },
       { "source": "/try", "destination": "https://github.com/jackt24/moneybox-addmoney-demo/releases/latest", "type": 302 }
