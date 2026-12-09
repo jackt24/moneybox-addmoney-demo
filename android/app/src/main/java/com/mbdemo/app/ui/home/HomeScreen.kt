@@ -80,9 +80,10 @@ fun HomeScreen(
     }
 
     Scaffold(
+        modifier = Modifier.testTag(TestTags.HOME_SCREEN),
         topBar = {
             TopAppBar(
-                title = { Text("MB-Demo") },
+                title = { Text("MB-Demo", Modifier.testTag(TestTags.HOME_TITLE)) },
                 actions = {
                     Pill(
                         envName,
@@ -107,7 +108,9 @@ fun HomeScreen(
             val overview = state.overview
             when {
                 overview != null -> HomeContent(overview, onAddMoney)
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.testTag(TestTags.HOME_LOADING))
+                }
                 else -> Column(
                     Modifier.fillMaxSize().padding(32.dp),
                     verticalArrangement = Arrangement.Center,
@@ -131,11 +134,15 @@ private fun HomeContent(overview: Overview, onAddMoney: () -> Unit) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag(TestTags.HOME_LIST),
     ) {
         item {
             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Total value", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Total value",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag(TestTags.HOME_TOTAL_VALUE_LABEL),
+                )
                 Text(
                     Money.format(overview.totalValuePence),
                     style = MaterialTheme.typography.displaySmall,
@@ -160,7 +167,11 @@ private fun HomeContent(overview: Overview, onAddMoney: () -> Unit) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Upcoming collection", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Upcoming collection",
+                        Modifier.weight(1f).testTag(TestTags.HOME_UPCOMING_COLLECTION_LABEL),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         Money.format(overview.upcomingCollectionPence),
                         style = MaterialTheme.typography.titleMedium,
@@ -169,15 +180,27 @@ private fun HomeContent(overview: Overview, onAddMoney: () -> Unit) {
                 }
             }
         }
-        item { Text("Your accounts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+        item {
+            Text(
+                "Your accounts",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp).testTag(TestTags.HOME_ACCOUNTS_HEADER),
+            )
+        }
         overview.accounts.forEach { account -> item(key = account.id) { AccountCard(account) } }
         if (overview.recentDeposits.isNotEmpty()) {
-            item { Text("Recent activity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+            item {
+                Text(
+                    "Recent activity",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp).testTag(TestTags.HOME_ACTIVITY_HEADER),
+                )
+            }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     overview.recentDeposits.forEachIndexed { i, d ->
                         if (i > 0) HorizontalDivider()
-                        ActivityRow(d, overview.accounts, Modifier.testTag(TestTags.homeActivity(i)))
+                        ActivityRow(d, i, overview.accounts)
                     }
                 }
             }
@@ -192,7 +215,12 @@ private fun AccountCard(account: AccountDto) {
         modifier = Modifier.fillMaxWidth().testTag(TestTags.homeAccountCard(account.id)),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(account.name, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(
+                account.name,
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(TestTags.homeAccountName(account.id)),
+            )
             Text(
                 Money.format(account.balancePence),
                 color = MaterialTheme.colorScheme.onPrimary,
@@ -228,7 +256,7 @@ private fun AccountCard(account: AccountDto) {
 }
 
 @Composable
-private fun ActivityRow(d: DepositDto, accounts: List<AccountDto>, modifier: Modifier) {
+private fun ActivityRow(d: DepositDto, index: Int, accounts: List<AccountDto>) {
     val accountName = accounts.firstOrNull { it.id == d.accountId }?.name ?: d.accountId
     val where = if (d.accountType == AccountType.SS_ISA) {
         if (d.destination == Destination.INVESTMENT) " · Investments" else " · Cash"
@@ -236,11 +264,23 @@ private fun ActivityRow(d: DepositDto, accounts: List<AccountDto>, modifier: Mod
         ""
     }
     val how = if (d.method == Method.IBT) "Instant bank transfer" else "Weekly collection"
-    Row(modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp).testTag(TestTags.homeActivity(index)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text("${Money.format(d.amountPence)} to $accountName$where", style = MaterialTheme.typography.bodyLarge)
-            Text(how, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${Money.format(d.amountPence)} to $accountName$where",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.testTag(TestTags.homeActivityDescription(index)),
+            )
+            Text(
+                how,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(TestTags.homeActivityMethod(index)),
+            )
         }
-        StatusChip(d.status)
+        StatusChip(d.status, Modifier.testTag(TestTags.homeActivityStatus(index)))
     }
 }

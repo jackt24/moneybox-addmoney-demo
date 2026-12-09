@@ -50,11 +50,21 @@ fun LoginScreen(vm: LoginViewModel, envName: String, showTestAccounts: Boolean, 
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(24.dp)
+            .testTag(TestTags.LOGIN_SCREEN),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("MB-Demo", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Text("Sign in to add money · $envName", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "MB-Demo",
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag(TestTags.LOGIN_TITLE),
+        )
+        Text(
+            "Sign in to add money · $envName",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(TestTags.LOGIN_SUBTITLE),
+        )
         Spacer(Modifier.height(32.dp))
         OutlinedTextField(
             value = state.email,
@@ -89,7 +99,11 @@ fun LoginScreen(vm: LoginViewModel, envName: String, showTestAccounts: Boolean, 
         }
         if (showTestAccounts) {
             Spacer(Modifier.height(32.dp))
-            Text("Test accounts (Dev only)", style = MaterialTheme.typography.labelLarge)
+            Text(
+                "Test accounts (Dev only)",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.testTag(TestTags.LOGIN_TEST_ACCOUNTS_LABEL),
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TEST_ACCOUNTS.forEach { (name, email, note) ->
                     AssistChip(

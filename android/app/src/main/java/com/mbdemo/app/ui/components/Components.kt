@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mbdemo.app.data.DepositStatus
+import com.mbdemo.app.ui.TestTags
 import com.mbdemo.app.ui.theme.Negative
 import com.mbdemo.app.ui.theme.Positive
 
@@ -39,11 +40,17 @@ fun SelectorField(
     value: String,
     isPlaceholder: Boolean,
     tag: String,
+    labelTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(labelTag),
+        )
         Spacer(Modifier.height(6.dp))
         OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +100,12 @@ fun BusyState(title: String, message: String?, tag: String, modifier: Modifier =
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             CircularProgressIndicator(Modifier.size(48.dp))
             Spacer(Modifier.height(24.dp))
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(TestTags.busyTitle(tag)),
+            )
             if (message != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -101,6 +113,7 @@ fun BusyState(title: String, message: String?, tag: String, modifier: Modifier =
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag(TestTags.busyMessage(tag)),
                 )
             }
         }

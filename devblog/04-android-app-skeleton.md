@@ -25,7 +25,9 @@ shows an environment badge, so a tester always knows which one they're holding.
 **Built for automation from the start:**
 - Every interactive element has a **test tag**, all listed in one file, `ui/TestTags.kt`.
 - `testTagsAsResourceId = true` exposes those tags as Android **resource-ids**, which is what UiAutomator
-  and Appium use to find elements: `AppiumBy.id("home_add_money")`.
+  and Appium use to find elements. The ids are bare (`home_add_money`, no package prefix), so match them
+  with `new UiSelector().resourceId("home_add_money")`: Appium's plain `id` strategy adds the app package
+  and finds nothing. (An earlier version of this post said `AppiumBy.id`, which doesn't work.)
 - Bottom sheets open in their own window, so they switch this on again (an easy one to miss).
 - **Analytics funnel events** go to Firebase Analytics in E1/E2/E3 and to Logcat everywhere.
   `adb logcat -s MbDemoTelemetry` shows the funnel live, and tests can assert on it.
