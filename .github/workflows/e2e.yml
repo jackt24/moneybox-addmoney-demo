@@ -1,0 +1,95 @@
+# Appium + WebdriverIO + Cucumber end-to-end tests (tests/e2e) on an Android emulator, against a live
+# environment. The test plan's schedule:
+#   - every PR that touches the app or the suite, and every merge to main: @smoke on E1
+#   - on demand (Actions → e2e → Run workflow): any tags, on E1 or the E2 release candidate
+name: e2e
+
+on:
+  pull_request:
+    paths: ['android/**', 'tests/e2e/**', '.github/workflows/e2e.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', 'tests/e2e/**', '.github/workflows/e2e.yml']
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [e1, e2]
+        default: e1
+      tags:
+        description: Cucumber tags to run
+        default: '@smoke or @regression'
+
+# Every scenario resets the environment's test data, so two runs must never share an environment.
+concurrency:
+  group: e2e-${{ inputs.env || 'e1' }}
+  cancel-in-progress: false
+
+jobs:
+  appium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MBDEMO_ENV: ${{ inputs.env || 'e1' }}
+      TAGS: ${{ inputs.tags || '@smoke' }}
+      # Locked test routes (POST /test/reset) need this token.
+      TEST_ROUTES_TOKEN: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_TEST_ROUTES_TOKEN || secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the ${{ env.MBDEMO_ENV }} app
+        working-directory: android
+        env:
+          API_KEY: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_API_KEY || secrets.MBDEMO_E1_API_KEY }}
+          APP_ID: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_APP_ID || secrets.MBDEMO_E1_APP_ID }}
+        run: |
+          if [ -z "$API_KEY" ] || [ -z "$APP_ID" ] || [ -z "$TEST_ROUTES_TOKEN" ]; then
+            echo "::error::Missing secrets for $MBDEMO_ENV. See tests/e2e/README.md"; exit 1
+          fi
+          ./gradlew --no-daemon "assemble${MBDEMO_ENV^}Debug" \
+            "-Pmbdemo.$MBDEMO_ENV.apiKey=$API_KEY" "-Pmbdemo.$MBDEMO_ENV.appId=$APP_ID"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: Install the test suite
+        working-directory: tests/e2e
+        run: npm ci
+
+      # The Android emulator needs hardware acceleration.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run ${{ env.TAGS }} on ${{ env.MBDEMO_ENV }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: tests/e2e
+          script: |
+            adb shell pm path com.android.chrome || (echo "::error::Chrome is missing from the emulator image" && exit 1)
+            npm test
+
+      - name: Upload screenshots and Appium log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ env.MBDEMO_ENV }}-artifacts
+          path: tests/e2e/artifacts/
+          if-no-files-found: ignore

@@ -36,6 +36,7 @@ The demo runs against the live **E1** environment, which everyone shares. The da
 | `backend/contracts/` | JSON Schemas for everything crossing the provider boundary | Plaid contract tests |
 | `mock-bank/` | The "customer's bank" page, served by Firebase Hosting | Third-party testability |
 | `scripts/` | Seed data, API smoke test, adb port forwarding | Test data |
+| `tests/e2e/` | Appium + WebdriverIO + Cucumber suite with page objects, run in GitHub Actions against E1/E2 | Mobile E2E, BDD scenarios |
 | `devblog/` | Stage-by-stage write-up | |
 
 ```mermaid
