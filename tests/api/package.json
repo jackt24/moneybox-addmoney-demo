@@ -1,0 +1,12 @@
+{
+  "name": "mbdemo-api-tests",
+  "private": true,
+  "description": "BDD API tests for the MB-Demo API: Cucumber + Playwright request",
+  "scripts": {
+    "test": "cucumber-js"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0",
+    "@playwright/test": "^1.66.0"
+  }
+}

@@ -1,0 +1,47 @@
+# BDD API tests (tests/api): Cucumber + Playwright request, against E1. Runs on every merge to main,
+# or on demand (Actions → API tests → Run workflow).
+name: API tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The suite resets E1's test data, like the Appium suite, so it shares that suite's group: runs never overlap.
+concurrency:
+  group: e2e-e1
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/api/package-lock.json
+
+      - run: npm ci
+
+      - name: Run API tests
+        run: npx cucumber-js
+        env:
+          FIREBASE_API_KEY: ${{ secrets.MBDEMO_E1_API_KEY }}
+          TEST_ROUTES_TOKEN: ${{ secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: api-test-report
+          path: tests/api/reports/
+          retention-days: 14

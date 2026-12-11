@@ -8,6 +8,7 @@
     "seed": "node scripts/seed.mjs",
     "android:reverse": "node scripts/android-reverse.mjs",
     "test:backend": "npm --prefix backend/functions test",
+    "test:api": "npm --prefix tests/api test",
     "docs:lint": "redocly lint backend/openapi.yaml",
     "docs:copy": "node scripts/copy-openapi.mjs"
   },

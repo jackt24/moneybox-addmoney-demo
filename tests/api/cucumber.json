@@ -1,0 +1,17 @@
+{
+  "default": {
+    "formatOptions": {
+      "snippetInterface": "async-await"
+    },
+    "paths": [
+      "features/*.feature"
+    ],
+    "require": [
+      "steps/*.js"
+    ],
+    "format": [
+      "progress-bar",
+      "html:reports/cucumber.html"
+    ]
+  }
+}
