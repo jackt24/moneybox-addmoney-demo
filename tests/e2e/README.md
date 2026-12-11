@@ -3,7 +3,7 @@
 The MB-Demo Android app, driven on an emulator against a live environment (**E1**, or the **E2** release
 candidate). Scenarios are written in Gherkin (`features/`), run by Cucumber, and use page objects
 (`pageobjects/`) to find and use the app's screens. The background is in
-[devblog 10](../../devblog/10-appium-cucumber-e2e.md).
+[devblog 12](../../devblog/12-appium-cucumber-e2e.md).
 
 ## What's where
 

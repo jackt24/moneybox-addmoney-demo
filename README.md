@@ -34,6 +34,7 @@ The demo runs against the live **E1** environment, which everyone shares. The da
 | `android/` | Kotlin + Jetpack Compose app. Flavors `dev` / `e1` / `e2` / `prod` map to the plan's **Dev / E1 / E2 / E3** environments | Mobile UI (Appium-ready), unit tests |
 | `backend/functions/` | Cloud Functions (TypeScript) REST API: accounts, deposits, signed provider webhook, settlement | API tests (Playwright), k6 |
 | `backend/contracts/` | JSON Schemas for everything crossing the provider boundary | Plaid contract tests |
+| `pacts/` | Pact contract between the app and the API, written by the app's contract tests (see below) | API and contract layer |
 | `mock-bank/` | The "customer's bank" page, served by Firebase Hosting | Third-party testability |
 | `scripts/` | Seed data, API smoke test, adb port forwarding | Test data |
 | `tests/e2e/` | Appium + WebdriverIO + Cucumber suite with page objects, run in GitHub Actions against E1/E2 | Mobile E2E, BDD scenarios |
@@ -119,11 +120,37 @@ Test routes on E1 need the `x-test-token` header (`TEST_ROUTES_TOKEN`). See [dev
 ## Running the tests
 
 ```bash
-npm run test:backend                                   # 38 backend unit tests (Vitest)
-cd android && ./gradlew testDevDebugUnitTest           # 40 Android unit tests (JUnit + Turbine)
+npm run test:backend                                   # 50 backend tests (Vitest), incl. OpenAPI conformance
+cd android && ./gradlew testDevDebugUnitTest           # 49 Android unit tests (JUnit + Turbine), incl. 9 Pact
+npm --prefix backend/functions run test:pact           # Pact provider verification (run the Android tests first)
 cd android && ./gradlew connectedDevDebugAndroidTest   # 11 instrumented tests (needs a device)
 bash scripts/smoke.sh                                  # API smoke check against the emulators
 ```
+
+## Contract tests (Pact)
+
+The app (`mbdemo-app`) and the API (`mbdemo-api`) share a consumer-driven contract,
+`pacts/mbdemo-app-mbdemo-api.json`. It covers every endpoint the app calls.
+
+| Interaction | Response | Written by |
+| --- | --- | --- |
+| `GET /accounts`: alex's accounts | 200 | **jackt24, by hand**, following [the Pact guide](docs/guides/pact-get-accounts.pdf) |
+| `POST /deposits`: bank transfer | 201 `AWAITING_AUTH` with `authUrl` | Claude Code, using that test as the pattern |
+| `POST /deposits`: weekly collection | 201 `SCHEDULED` | Claude Code |
+| `POST /deposits`: over the LISA allowance | 422 `LISA_LIMIT_EXCEEDED` | Claude Code |
+| `POST /deposits`: customer not eligible | 403 `USER_NOT_ELIGIBLE` | Claude Code |
+| `POST /deposits`: bank connection down | 502 `PROVIDER_UNAVAILABLE` | Claude Code |
+| `GET /deposits/{id}` | 200 | Claude Code |
+| `GET /deposits/{id}`: unknown id | 404 `DEPOSIT_NOT_FOUND` | Claude Code |
+| `POST /deposits/{id}/cancel` | 200 `ABANDONED` | Claude Code |
+
+- Consumer tests: `android/app/src/test/java/com/mbdemo/app/contract/` (`AccountsPactTest.kt` is the hand-written one;
+  `DepositsPactTest.kt` covers the rest).
+- Provider verification: `backend/functions/test/contract/accounts.provider.pact.ts`.
+- CI: `.github/workflows/contract-tests.yml` runs both on every pull request and merge to `main`.
+
+Endpoints the app doesn't call aren't in this contract. The webhook and Plaid boundary are covered by the schemas in
+`backend/contracts/`, and test-support routes by the OpenAPI conformance test.
 
 ## Useful knobs for testing
 
@@ -166,5 +193,5 @@ Errors always look like `{"error": {"code": "LISA_LIMIT_EXCEEDED", "message": ".
 
 ## Roadmap
 
-Next stages (see the blog): Playwright API tests and contract tests → Appium + Cucumber E2E using the
+Done: OpenAPI docs and Pact contract tests for every app endpoint. Next stages (see the blog): Playwright API tests → Appium + Cucumber E2E using the
 plan's BDD scenarios → k6 load and spike tests → GitHub Actions running it all per environment.

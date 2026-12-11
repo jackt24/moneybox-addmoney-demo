@@ -15,6 +15,8 @@ first time they appear.
 | 07 | [Deploying E1](07-deploying-e1.md) | The first real environment: live API, bank page and database in London, test routes locked |
 | 08 | [Making it available to anyone](08-making-it-available.md) | A signed APK on GitHub Releases, a short download link, and a nightly reset of the shared demo data |
 | 09 | [OpenAPI, Swagger UI and Postman](09-openapi-swagger-and-postman.md) | Every endpoint described, browsable and callable at /docs, kept honest by a test; Postman exercises leading to Pact |
-| 10 | [Appium + Cucumber end-to-end tests](10-appium-cucumber-e2e.md) | Why `id=` found nothing, automation ids for every element, and the plan's BDD scenarios run on an emulator in GitHub Actions against E1/E2 |
+| 10 | [A Pact contract for GET /accounts](10-pact-contract-get-accounts.md) | Built by hand (jackt24) from a step-by-step PDF guide: Kotlin consumer, TypeScript provider, enforced in GitHub Actions |
+| 11 | [Contracts for every endpoint the app calls](11-pact-all-app-endpoints.md) | Deposits added to the contract (create, poll, cancel, and the error codes the app shows), following the GET /accounts pattern |
+| 12 | [Appium + Cucumber end-to-end tests](12-appium-cucumber-e2e.md) | Why `id=` found nothing, automation ids for every element, and the plan's BDD scenarios run on an emulator in GitHub Actions against E1/E2 |
 
-**Next up:** Playwright API tests, deploying E2, k6, then one pipeline running every layer.
+**Next up:** deploying E2, k6, then one pipeline running every layer.

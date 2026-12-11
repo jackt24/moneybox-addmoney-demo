@@ -1,4 +1,4 @@
-# 10 · Appium + Cucumber end-to-end tests
+# 12 · Appium + Cucumber end-to-end tests
 
 ## What we built
 The top of the test pyramid: the real app on an Android emulator, driven by **Appium**, running the test

@@ -132,6 +132,11 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.all {
+            // Pact writes contract files to <repo>/pacts,
+            // where the backend's provider test reads them.
+            it.systemProperty("pact.rootDir", rootProject.file("../pacts").absolutePath)
+        }
     }
 }
 
@@ -166,6 +171,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.pact.consumer.junit)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
