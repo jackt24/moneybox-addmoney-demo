@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pact contract testing for GET /accounts: a step-by-step guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 10.2pt; line-height: 1.5; color: #1d1d29; margin: 0; }
+  h1 { font-size: 24pt; color: #3d2d8f; margin: 0 0 4px; line-height: 1.15; }
+  h2 { font-size: 15pt; color: #3d2d8f; border-bottom: 2px solid #e4e0f5; padding-bottom: 4px; margin: 26px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 18px 0 6px; break-after: avoid; }
+  p, li { margin: 0 0 7px; }
+  ul, ol { padding-left: 20px; margin: 0 0 8px; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.6pt; background: #f2f0fa; padding: 1px 4px; border-radius: 3px; }
+  pre.code { background: #1f1d2e; color: #ecebf5; padding: 9px 11px; border-radius: 6px; font-size: 7.9pt; line-height: 1.42;
+             white-space: pre-wrap; word-break: break-word; margin: 0 0 10px; }
+  pre.code code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  pre.output { background: #f6f6f8; color: #222; border: 1px solid #ddd; }
+  pre.fail { background: #fff4f4; color: #7a1010; border: 1px solid #f1c4c4; }
+  .file { font-family: Consolas, monospace; font-size: 8pt; color: #fff; background: #3d2d8f; display: inline-block;
+          padding: 2px 8px; border-radius: 5px 5px 0 0; margin-top: 4px; }
+  .file + pre.code { border-top-left-radius: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 12px; font-size: 9.2pt; break-inside: avoid; }
+  th, td { border: 1px solid #dcd8ec; padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: #f2f0fa; }
+  .box { border-radius: 7px; padding: 9px 12px; margin: 10px 0; break-inside: avoid; }
+  .tip { background: #eef8f1; border-left: 4px solid #2e8b57; }
+  .warn { background: #fff7e6; border-left: 4px solid #e0a100; }
+  .why { background: #f2f0fa; border-left: 4px solid #3d2d8f; }
+  .box strong:first-child { display: block; margin-bottom: 2px; }
+  .step { display: inline-block; background: #3d2d8f; color: #fff; border-radius: 50%; width: 20px; height: 20px; text-align: center;
+          font-size: 9pt; line-height: 20px; margin-right: 6px; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; break-after: page; }
+  .cover .sub { font-size: 13pt; color: #555; margin: 8px 0 26px; }
+  .cover .meta { color: #666; font-size: 9.5pt; margin-top: 30px; }
+  .flow { display: flex; align-items: stretch; gap: 6px; margin: 14px 0; break-inside: avoid; }
+  .flow .node { flex: 1; border: 2px solid #3d2d8f; border-radius: 8px; padding: 8px; text-align: center; font-size: 8.8pt; background: #fff; }
+  .flow .node b { display: block; color: #3d2d8f; font-size: 9.5pt; margin-bottom: 3px; }
+  .flow .arrow { align-self: center; color: #3d2d8f; font-size: 16pt; }
+  .toc ol { columns: 2; font-size: 10pt; }
+  .page-break { break-before: page; }
+  .small { font-size: 8.8pt; color: #555; }
+  .check li { list-style: none; margin-left: -18px; }
+  .check li::before { content: "\2610  "; color: #3d2d8f; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>Contract testing with Pact</h1>
+  <div class="sub">A step-by-step guide: one contract for <code>GET /accounts</code>, from the MB-Demo Android app to the
+    backend, enforced in CI/CD.</div>
+  <div class="flow">
+    <div class="node"><b>1. Consumer test</b>Android app (Kotlin, pact-jvm) records what it needs</div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>2. Contract</b><code>pacts/mbdemo-app-mbdemo-api.json</code></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>3. Provider check</b>Backend (TypeScript, pact-js) replays it against the real API</div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>4. CI gate</b>GitHub Actions on every PR and merge; deploy to E1 only if green</div>
+  </div>
+  <div class="toc">
+    <ol>
+      <li>What you'll build, and what you need</li>
+      <li>Pact in five minutes</li>
+      <li>Part 1: the consumer test (Kotlin)</li>
+      <li>Part 2: provider verification (TypeScript)</li>
+      <li>Part 3: CI/CD with GitHub Actions</li>
+      <li>Part 4 (optional): a Pact Broker and can-i-deploy</li>
+      <li>Troubleshooting</li>
+      <li>Checklist and interview talking points</li>
+    </ol>
+  </div>
+  <div class="meta">Repo: <code>github.com/jackt24/moneybox-addmoney-demo</code> &middot; Versions: pact-jvm 4.7.7, @pact-foundation/pact 17.1.4,
+    Node 22, JDK 21 &middot; Every command and code block here was run against this repo before this guide was written.
+    A finished version is on the local branch <code>pact-get-accounts-reference</code>: try it yourself first, then compare.</div>
+</section>
+
+<h2>1. What you'll build, and what you need</h2>
+<p>By the end you will have a <b>consumer-driven contract</b> for one endpoint, <code>GET /accounts</code> (the Home screen data), and a
+pipeline that refuses to merge any change that breaks it, whether that change is in the app or the API.</p>
+<table>
+  <tr><th>Piece</th><th>File you'll create</th><th>Runs with</th></tr>
+  <tr><td>Consumer test</td><td><code>android/app/src/test/java/com/mbdemo/app/contract/AccountsPactTest.kt</code></td><td>Gradle (JVM unit test, no emulator)</td></tr>
+  <tr><td>The contract</td><td><code>pacts/mbdemo-app-mbdemo-api.json</code> (generated)</td><td>Written by the consumer test</td></tr>
+  <tr><td>Provider verification</td><td><code>backend/functions/test/contract/accounts.provider.pact.ts</code></td><td>Vitest + pact-js</td></tr>
+  <tr><td>Pipeline</td><td><code>.github/workflows/contract-tests.yml</code></td><td>GitHub Actions</td></tr>
+</table>
+<div class="box tip"><strong>Copying code from this guide</strong> PDF viewers can add line breaks when you copy. Copy from the
+  HTML version instead (<code>docs/guides/pact-get-accounts.html</code>, open it in a browser), or from the files on the
+  <code>pact-get-accounts-reference</code> branch. If something won't compile, check for a comment that has split onto two lines.</div>
+<h3>Before you start</h3>
+<ul>
+  <li>The repo cloned at <code>C:\Users\jack_\GIT\moneybox-addmoney-demo</code>, with <code>npm install</code> and
+    <code>npm --prefix backend/functions install</code> done.</li>
+  <li><b>Java 17 or newer</b> for Gradle. Use Android Studio's bundled one. In Git Bash:
+    <code>export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"</code>.</li>
+  <li><b>Node 22+</b>, and GitHub access to the repo (for Part 3).</li>
+  <li>A branch for your work:</li>
+</ul>
+<pre class="code "><code>cd /c/Users/jack_/GIT/moneybox-addmoney-demo
+git checkout main &amp;&amp; git pull
+git checkout -b pact-get-accounts</code></pre>
+
+<h2>2. Pact in five minutes</h2>
+<table>
+  <tr><th>Term</th><th>Meaning here</th></tr>
+  <tr><td><b>Consumer</b></td><td>The code that <i>calls</i> the API: the MB-Demo Android app (<code>mbdemo-app</code>).</td></tr>
+  <tr><td><b>Provider</b></td><td>The code that <i>answers</i>: our Cloud Functions API (<code>mbdemo-api</code>).</td></tr>
+  <tr><td><b>Interaction</b></td><td>One request plus the response the consumer relies on: "GET /accounts gives 200 with these fields".</td></tr>
+  <tr><td><b>Provider state</b></td><td>The data the interaction assumes, written as a sentence: "alex has a Lifetime ISA and a Stocks &amp; Shares ISA".
+    The provider sets it up before replaying the request.</td></tr>
+  <tr><td><b>Matcher</b></td><td>A rule such as "any integer" or "a string matching <code>LISA|SS_ISA</code>". Contracts check <i>shape and type</i>, not exact values.</td></tr>
+  <tr><td><b>Pact file</b></td><td>The contract: JSON containing the interactions and matchers.</td></tr>
+  <tr><td><b>Verification</b></td><td>The provider replays each interaction against the real API and checks the response against the matchers.</td></tr>
+</table>
+<h3>How it flows</h3>
+<ol>
+  <li>The <b>consumer test</b> describes the interaction. Pact starts a <b>mock API</b> that answers exactly as described, and the app's
+    <b>real</b> Retrofit client calls it. If the app can use the answer, Pact writes the pact file.</li>
+  <li>The <b>provider test</b> reads that file, sets up each provider state, sends each request to the <b>real</b> backend, and compares.</li>
+  <li><b>CI</b> runs both on every change. A break on either side fails the build.</li>
+</ol>
+<div class="box why"><strong>Two rules that make contracts useful, not brittle</strong>
+  <b>Only ask for what you use.</b> The app ignores <code>recentDeposits</code> in this interaction, so it isn't in the contract. The API can then add or
+  change fields the app doesn't read without breaking anything.<br>
+  <b>Match on type, not value.</b> <code>totalValuePence</code> must be an integer, not exactly 807280. Values change; shape is the promise.</div>
+<div class="box tip"><strong>How is this different from the OpenAPI test you already have?</strong>
+  <code>openapi.test.ts</code> checks the API against <i>what the API team says it does</i> (the spec). Pact checks it against
+  <i>what a real consumer actually needs</i>. A field the spec allows but the app depends on being present, and the app's exact request
+  headers, are both caught by Pact and not by a spec check. You want both.</div>
+
+<h2 class="page-break">3. Part 1: the consumer test (Kotlin)</h2>
+<h3><span class="step">1</span>Add pact-jvm to the app's test dependencies</h3>
+<p>In <code>android/gradle/libs.versions.toml</code>, add a version under <code>[versions]</code> and a library under <code>[libraries]</code>:</p>
+<pre class="code "><code>[versions]
+# ...
+pact = &quot;4.7.7&quot;
+
+[libraries]
+# ...
+pact-consumer-junit = { module = &quot;au.com.dius.pact.consumer:junit&quot;, version.ref = &quot;pact&quot; }</code></pre>
+<div class="box warn"><strong>Edit the app's file: <code>android/app/build.gradle.kts</code></strong>
+  Not <code>android/build.gradle.kts</code> (the project-level file, which only lists plugins and has no <code>android { }</code> block).
+  Don't paste new blocks: <b>add lines inside the blocks that already exist</b>.</div>
+<p>In <code>android/app/build.gradle.kts</code>, find the existing <code>testOptions</code> block (inside <code>android { }</code>, near the
+end) and add the <code>unitTests.all { ... }</code> part. It tells the tests to write the contract to the repo-level <code>pacts/</code>
+folder, where the backend will look for it:</p>
+<pre class="code "><code>    testOptions {
+        unitTests.isReturnDefaultValues = true          // already there
+        unitTests.all {                                 // add from here...
+            // Pact writes contract files to &lt;repo&gt;/pacts,
+            // where the backend&#x27;s provider test reads them.
+            it.systemProperty(&quot;pact.rootDir&quot;, rootProject.file(&quot;../pacts&quot;).absolutePath)
+        }                                               // ...to here
+    }</code></pre>
+<p>Then, in the existing <code>dependencies { }</code> block of the same file, add one line under the other
+<code>testImplementation</code> lines:</p>
+<pre class="code "><code>    testImplementation(libs.junit)                      // already there
+    testImplementation(libs.kotlinx.coroutines.test)    // already there
+    testImplementation(libs.turbine)                    // already there
+    testImplementation(libs.pact.consumer.junit)        // add this</code></pre>
+<div class="box why"><strong>Why JUnit 4 (<code>consumer:junit</code>)?</strong> The app's existing unit tests use JUnit 4, so the Pact
+  <code>@Rule</code> style fits in with no new test engine. pact-jvm also has a JUnit 5 module (<code>consumer:junit5</code>) if you migrate later.</div>
+
+<h3><span class="step">2</span>Write the consumer test</h3>
+<p>Create the file below. Read the comments: each part of the interaction maps to a line in the contract.</p>
+<div class="file">android/app/src/test/java/com/mbdemo/app/contract/AccountsPactTest.kt</div><pre class="code "><code>package com.mbdemo.app.contract
+
+import au.com.dius.pact.consumer.dsl.LambdaDsl.newJsonBody
+import au.com.dius.pact.consumer.dsl.PactDslWithProvider
+import au.com.dius.pact.consumer.junit.PactProviderRule
+import au.com.dius.pact.consumer.junit.PactVerification
+import au.com.dius.pact.core.model.RequestResponsePact
+import au.com.dius.pact.core.model.annotations.Pact
+import com.mbdemo.app.data.AccountType
+import com.mbdemo.app.data.MbDemoApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+/**
+ * Consumer contract test: what the MB-Demo app needs from GET /accounts.
+ *
+ * Pact starts a mock &quot;mbdemo-api&quot; on a random port that answers exactly as
+ * described in [accountsPact]. We point the app&#x27;s real Retrofit client
+ * ([MbDemoApi]) at it and check the app can use the answer.
+ * When the test passes, Pact writes the contract to
+ * &lt;repo&gt;/pacts/mbdemo-app-mbdemo-api.json, and the backend later proves it
+ * really behaves like this (provider verification).
+ */
+class AccountsPactTest {
+
+    @get:Rule
+    val provider = PactProviderRule(&quot;mbdemo-api&quot;, this)
+
+    @Pact(consumer = &quot;mbdemo-app&quot;)
+    fun accountsPact(builder: PactDslWithProvider): RequestResponsePact = builder
+        // Provider state: the backend sets this data up before replaying the request.
+        .given(&quot;alex has a Lifetime ISA and a Stocks &amp; Shares ISA&quot;)
+        .uponReceiving(&quot;a request for alex&#x27;s accounts&quot;)
+        .path(&quot;/accounts&quot;)
+        .method(&quot;GET&quot;)
+        // Any bearer token: the real one can&#x27;t be known in advance.
+        .matchHeader(&quot;Authorization&quot;, &quot;Bearer .+&quot;, &quot;Bearer test-token&quot;)
+        .willRespondWith()
+        .status(200)
+        .body(
+            // Only the fields the app reads. Matchers check the TYPE
+            // (a string, a whole number...). The example values are what
+            // the mock server sends back to the app.
+            newJsonBody { root -&gt;
+                root.`object`(&quot;user&quot;) { user -&gt;
+                    user.stringType(&quot;uid&quot;, &quot;user-alex&quot;)
+                    user.stringType(&quot;email&quot;, &quot;alex@mbdemo.test&quot;)
+                    user.stringType(&quot;firstName&quot;, &quot;Alex&quot;)
+                    user.booleanType(&quot;ibtEligible&quot;, true)
+                }
+                root.integerType(&quot;totalValuePence&quot;, 807_280)
+                root.integerType(&quot;processingTotalPence&quot;, 0)
+                root.integerType(&quot;upcomingCollectionPence&quot;, 0)
+                root.minArrayLike(&quot;accounts&quot;, 1) { account -&gt;
+                    account.stringType(&quot;id&quot;, &quot;ss-isa&quot;)
+                    account.stringMatcher(&quot;type&quot;, &quot;LISA|SS_ISA&quot;, &quot;SS_ISA&quot;)
+                    account.stringType(&quot;name&quot;, &quot;Stocks &amp; Shares ISA&quot;)
+                    account.integerType(&quot;cashBalancePence&quot;, 100_000)
+                    account.integerType(&quot;investmentBalancePence&quot;, 427_280)
+                    account.integerType(&quot;balancePence&quot;, 527_280)
+                    account.integerType(&quot;processingPence&quot;, 0)
+                    account.integerType(&quot;maxDepositPence&quot;, 1_700_000)
+                }
+            }.build(),
+        )
+        .toPact()
+
+    @Test
+    @PactVerification(fragment = &quot;accountsPact&quot;)
+    fun `the app can read alex&#x27;s accounts`() = runBlocking {
+        val overview = api(provider.url).overview()
+
+        assertEquals(&quot;Alex&quot;, overview.user.firstName)
+        assertTrue(overview.user.ibtEligible)
+        assertEquals(807_280L, overview.totalValuePence)
+        assertEquals(AccountType.SS_ISA, overview.accounts.single().type)
+        assertEquals(427_280L, overview.accounts.single().investmentBalancePence)
+    }
+
+    /**
+     * The app&#x27;s real API client, with the same JSON settings as AppContainer,
+     * pointed at Pact&#x27;s mock server.
+     */
+    private fun api(baseUrl: String): MbDemoApi {
+        val json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain -&gt;
+                val request = chain.request().newBuilder()
+                    .header(&quot;Authorization&quot;, &quot;Bearer test-token&quot;)
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
+        return Retrofit.Builder()
+            .baseUrl(&quot;$baseUrl/&quot;)
+            .client(client)
+            .addConverterFactory(json.asConverterFactory(&quot;application/json&quot;.toMediaType()))
+            .build()
+            .create(MbDemoApi::class.java)
+    }
+}</code></pre>
+<p><b>What each part does</b></p>
+<ul>
+  <li><code>PactProviderRule("mbdemo-api", this)</code> starts a mock <i>provider</i> on a random port for each test. <code>provider.url</code> is its address.</li>
+  <li><code>@Pact(consumer = "mbdemo-app")</code> marks the method that <b>describes</b> the interaction. <b>With JUnit 4 it must return
+    <code>RequestResponsePact</code></b> (see Troubleshooting).</li>
+  <li><code>given(...)</code> is the provider state. The exact sentence matters: the backend looks it up by name in Part 2.</li>
+  <li><code>matchHeader("Authorization", "Bearer .+", ...)</code>: the app must send <i>a</i> bearer token. The real one can't be known in advance.</li>
+  <li><code>stringType</code> / <code>integerType</code> / <code>booleanType</code> are type matchers. <code>stringMatcher</code> matches a regex.
+    <code>minArrayLike("accounts", 1)</code> means "an array of at least one item, each shaped like this".</li>
+  <li><code>@PactVerification</code> marks the test that <b>uses</b> it. It calls the app's real <code>MbDemoApi.overview()</code>
+    through Retrofit, using the same JSON settings as <code>AppContainer</code>. If the app couldn't parse the response, this test fails, and
+    no contract is written.</li>
+</ul>
+
+<h3><span class="step">3</span>Run it</h3>
+<pre class="code "><code>cd android
+./gradlew :app:testDevDebugUnitTest --tests &quot;*AccountsPactTest*&quot;</code></pre>
+<p>It should pass (<code>BUILD SUCCESSFUL</code>), and a new file should appear at <code>pacts/mbdemo-app-mbdemo-api.json</code>, in the repo root
+next to <code>android/</code> and <code>backend/</code>.</p>
+
+<h3><span class="step">4</span>Read the contract</h3>
+<p>Open the file. Abridged, it says:</p>
+<pre class="code "><code>{
+  &quot;consumer&quot;: { &quot;name&quot;: &quot;mbdemo-app&quot; },
+  &quot;provider&quot;: { &quot;name&quot;: &quot;mbdemo-api&quot; },
+  &quot;interactions&quot;: [
+    {
+      &quot;description&quot;: &quot;a request for alex&#x27;s accounts&quot;,
+      &quot;providerStates&quot;: [ { &quot;name&quot;: &quot;alex has a Lifetime ISA and a Stocks &amp; Shares ISA&quot; } ],
+      &quot;request&quot;: {
+        &quot;method&quot;: &quot;GET&quot;,
+        &quot;path&quot;: &quot;/accounts&quot;,
+        &quot;headers&quot;: { &quot;Authorization&quot;: &quot;Bearer test-token&quot; },
+        &quot;matchingRules&quot;: {
+          &quot;header&quot;: {
+            &quot;Authorization&quot;: { &quot;matchers&quot;: [ { &quot;match&quot;: &quot;regex&quot;, &quot;regex&quot;: &quot;Bearer .+&quot; } ] }
+          }
+        }
+      },
+      &quot;response&quot;: {
+        &quot;status&quot;: 200,
+        &quot;body&quot;: {
+          &quot;user&quot;: {
+            &quot;uid&quot;: &quot;user-alex&quot;, &quot;email&quot;: &quot;alex@mbdemo.test&quot;,
+            &quot;firstName&quot;: &quot;Alex&quot;, &quot;ibtEligible&quot;: true
+          },
+          &quot;totalValuePence&quot;: 807280,
+          &quot;processingTotalPence&quot;: 0,
+          &quot;upcomingCollectionPence&quot;: 0,
+          &quot;accounts&quot;: [
+            { &quot;id&quot;: &quot;ss-isa&quot;, &quot;type&quot;: &quot;SS_ISA&quot;, &quot;name&quot;: &quot;Stocks &amp; Shares ISA&quot;, ... }
+          ]
+        },
+        &quot;matchingRules&quot;: {
+          &quot;body&quot;: {
+            &quot;$.totalValuePence&quot;:  { &quot;matchers&quot;: [ { &quot;match&quot;: &quot;integer&quot; } ] },
+            &quot;$.accounts&quot;:         { &quot;matchers&quot;: [ { &quot;match&quot;: &quot;type&quot;, &quot;min&quot;: 1 } ] },
+            &quot;$.accounts[*].type&quot;: { &quot;matchers&quot;: [ { &quot;match&quot;: &quot;regex&quot;,
+                                                    &quot;regex&quot;: &quot;LISA|SS_ISA&quot; } ] },
+            &quot;$.user.ibtEligible&quot;: { &quot;matchers&quot;: [ { &quot;match&quot;: &quot;type&quot; } ] },
+            &quot;...&quot;: &quot;one rule per field&quot;
+          }
+        }
+      }
+    }
+  ],
+  &quot;metadata&quot;: {
+    &quot;pact-jvm&quot;: { &quot;version&quot;: &quot;4.7.7&quot; },
+    &quot;pactSpecification&quot;: { &quot;version&quot;: &quot;3.0.0&quot; }
+  }
+}</code></pre>
+<ul>
+  <li><code>providerStates</code>: the <code>given(...)</code> sentence.</li>
+  <li><code>request</code>: <code>GET /accounts</code>, with the Authorization header and its regex rule.</li>
+  <li><code>response.body</code>: the example values the mock returned to the app.</li>
+  <li><code>matchingRules</code>: the actual promises, for example <code>$.totalValuePence</code> must be an <code>integer</code>, and
+    <code>$.accounts</code> has <code>min: 1</code>.</li>
+</ul>
+<div class="box tip"><strong>Exercise 1: the consumer can't catch its own wishful thinking</strong>
+  Add <code>user.stringType("nickname", "Al")</code> under <code>ibtEligible</code> and rerun. <b>The consumer test still passes</b>:
+  the mock happily returns a nickname, and the app ignores unknown fields. Only the provider (Part 2) can say "I don't send that".
+  Leave it in until you've seen Part 2 fail, then remove it.</div>
+
+<h2 class="page-break">4. Part 2: provider verification (TypeScript)</h2>
+<h3><span class="step">5</span>Install pact-js in the backend</h3>
+<pre class="code "><code>cd ../backend/functions
+npm install --save-dev @pact-foundation/pact@17</code></pre>
+<p>This installs a small native Pact engine for your platform. The lockfile also lists the Linux build, which CI needs.</p>
+
+<h3><span class="step">6</span>Write the provider test</h3>
+<p>The backend runs <b>in-process</b>: the real Express app (<code>createApp</code>) with in-memory storage instead of Firestore, the same
+approach as <code>openapi.test.ts</code>. No emulators, so it runs in a second.</p>
+<div class="file">backend/functions/test/contract/accounts.provider.pact.ts</div><pre class="code "><code>/**
+ * Provider verification: does our API keep the promises in the app&#x27;s contract?
+ *
+ * Reads the pact file the Android app&#x27;s consumer test wrote
+ * (&lt;repo&gt;/pacts/mbdemo-app-mbdemo-api.json), starts the real Express app on a
+ * random port, and replays every interaction in the file against it. Each
+ * response is compared with what the app said it needs. Any difference fails.
+ *
+ * Run it with: npm run test:pact   (after the consumer test has written the pact file)
+ */
+import { createServer, type Server } from &#x27;node:http&#x27;
+import type { AddressInfo } from &#x27;node:net&#x27;
+import { resolve } from &#x27;node:path&#x27;
+import { Verifier } from &#x27;@pact-foundation/pact&#x27;
+import { afterAll, beforeAll, describe, it } from &#x27;vitest&#x27;
+import { createApp } from &#x27;../../src/api/app&#x27;
+import { config } from &#x27;../../src/config&#x27;
+import type { PaymentProvider } from &#x27;../../src/payments/paymentProvider&#x27;
+import { DepositService, systemClock } from &#x27;../../src/service/depositService&#x27;
+import { SEED } from &#x27;../../src/service/seed&#x27;
+import { MemoryStore } from &#x27;../../src/store/memoryStore&#x27;
+
+const PACT_FILE = resolve(__dirname, &#x27;../../../../pacts/mbdemo-app-mbdemo-api.json&#x27;)
+
+// The real app, with in-memory storage instead of Firestore and a fake login check.
+const store = new MemoryStore()
+const notUsed: PaymentProvider = {
+  createPayment: async () =&gt; {
+    throw new Error(&#x27;Not needed for GET /accounts&#x27;)
+  },
+}
+const service = new DepositService(store, notUsed, systemClock, {
+  autoSettleSeconds: 20,
+  abandonAfterMinutes: 15,
+})
+const app = createApp({
+  config,
+  service,
+  // Only our own test token is accepted; requestFilter below swaps it in.
+  verifyIdToken: async (token) =&gt; {
+    if (token === &#x27;test-token-alex&#x27;) return &#x27;user-alex&#x27;
+    throw new Error(&#x27;bad token&#x27;)
+  },
+})
+
+let server: Server
+let baseUrl = &#x27;&#x27;
+
+beforeAll(async () =&gt; {
+  server = createServer(app)
+  await new Promise&lt;void&gt;((done) =&gt; server.listen(0, &#x27;127.0.0.1&#x27;, done))
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+afterAll(() =&gt; new Promise&lt;void&gt;((done) =&gt; server.close(() =&gt; done())))
+
+describe(&#x27;Pact verification: mbdemo-api against the mbdemo-app contract&#x27;, () =&gt; {
+  it(&#x27;honours every interaction in the contract&#x27;, async () =&gt; {
+    await new Verifier({
+      provider: &#x27;mbdemo-api&#x27;,
+      providerBaseUrl: baseUrl,
+      pactUrls: [PACT_FILE],
+
+      // Provider states: put the data in place that each interaction assumes (&quot;given ...&quot;).
+      stateHandlers: {
+        &#x27;alex has a Lifetime ISA and a Stocks &amp; Shares ISA&#x27;: async () =&gt; {
+          await store.reset()
+          for (const customer of SEED) {
+            await store.putUser(customer.user)
+            for (const account of customer.accounts) await store.putAccount(account)
+          }
+        },
+      },
+
+      // The contract has an example token (&quot;Bearer test-token&quot;).
+      // Swap in one that our fake login accepts.
+      requestFilter: (req, _res, next) =&gt; {
+        req.headers.authorization = &#x27;Bearer test-token-alex&#x27;
+        next()
+      },
+
+      logLevel: &#x27;warn&#x27;,
+    }).verifyProvider()
+  }, 60_000)
+})</code></pre>
+<ul>
+  <li><b><code>stateHandlers</code></b>: the key matches the consumer's <code>given(...)</code> sentence word for word. It resets the store and loads
+    the seed customers, so alex exists with both ISAs.</li>
+  <li><b><code>requestFilter</code></b>: the contract carries an example token (<code>Bearer test-token</code>). The filter swaps in a token the
+    test's fake login accepts. In a real system this is where you'd put a short-lived test credential.</li>
+  <li><b><code>pactUrls</code></b>: the local file. In Part 4 this becomes a broker URL.</li>
+</ul>
+
+<h3><span class="step">7</span>Keep it out of the normal test run, and add a script</h3>
+<p>The provider test needs the pact file, which only exists after the consumer test has run. So give it its own Vitest config and
+npm script:</p>
+<div class="file">backend/functions/vitest.pact.config.mjs</div><pre class="code "><code>import { defineConfig } from &#x27;vitest/config&#x27;
+
+// Don&#x27;t send Pact&#x27;s anonymous usage statistics.
+process.env.PACT_DO_NOT_TRACK = &#x27;true&#x27;
+
+// Pact provider verification only (npm run test:pact).
+// Kept out of `npm test` because it needs the pact file that the
+// Android consumer test writes to &lt;repo&gt;/pacts.
+export default defineConfig({
+  test: { include: [&#x27;test/contract/**/*.pact.ts&#x27;] },
+})</code></pre>
+<p>In <code>backend/functions/package.json</code>, under <code>"scripts"</code>:</p>
+<pre class="code "><code>&quot;test:pact&quot;: &quot;vitest run --config vitest.pact.config.mjs&quot;</code></pre>
+<p>The normal <code>npm test</code> only includes <code>test/**/*.test.ts</code>, so it's unaffected.</p>
+
+<h3><span class="step">8</span>Run it</h3>
+<pre class="code "><code>npm run test:pact</code></pre>
+<pre class="code output"><code>Verifying a pact between mbdemo-app and mbdemo-api
+  a request for alex's accounts (12ms loading, 45ms verification)
+     Given alex has a Lifetime ISA and a Stocks &amp; Shares ISA
+    returns a response which
+      has status code 200 (OK)
+      includes headers
+        "Content-Type" with value "application/json; charset=UTF-8" (OK)
+      has a matching body (OK)
+ Test Files  1 passed (1)
+      Tests  1 passed (1)</code></pre>
+
+<h3><span class="step">9</span>Watch it catch real breaks</h3>
+<p>Do each of these, run <code>npm run test:pact</code>, read the failure, then <b>undo the change</b>.</p>
+<table>
+  <tr><th>#</th><th>Break</th><th>What Pact says</th></tr>
+  <tr><td>2</td><td>In <code>src/service/depositService.ts</code> (<code>overview()</code>), rename <code>totalValuePence:</code> to <code>totalValuePenceNew:</code></td>
+      <td><code>$ -&gt; Actual map is missing the following keys: totalValuePence</code></td></tr>
+  <tr><td>3</td><td>Same line: wrap the value in <code>String(...)</code></td>
+      <td><code>$.totalValuePence -&gt; Expected '807280' (String) to be an integer</code></td></tr>
+  <tr><td>4</td><td>Exercise 1's <code>nickname</code> still in the consumer test (rerun the consumer, then the provider)</td>
+      <td><code>$.user -&gt; Actual map is missing the following keys: nickname</code></td></tr>
+</table>
+<pre class="code fail"><code>Failures:
+1) Verifying a pact between mbdemo-app and mbdemo-api Given alex has a Lifetime ISA and a Stocks &amp; Shares ISA - a request for alex's accounts
+    1.1) has a matching body
+           $ -&gt; Actual map is missing the following keys: totalValuePence
+There were 1 pact failures</code></pre>
+<div class="box why"><strong>Notice what does <i>not</i> fail</strong> The API returns <code>recentDeposits</code>, which isn't in the contract,
+  and verification still passes. Extra fields are fine; missing or wrong-typed ones aren't. That's what lets the two teams change
+  independently.</div>
+
+<h2 class="page-break">5. Part 3: CI/CD with GitHub Actions</h2>
+<p>Your test plan says key checks run on every merge to <code>main</code>, with environments Dev / E1 / E2 / E3. Contract tests are fast
+(about a second for the provider; the consumer is a single JVM test), so run them on <b>every pull request</b> as well.</p>
+<h3><span class="step">10</span>Add the workflow</h3>
+<div class="file">.github/workflows/contract-tests.yml</div><pre class="code "><code># Pact contract tests for MB-Demo, run on every pull request and every merge to main.
+#
+#   consumer  -&gt;  the Android app&#x27;s Pact test writes the contract (pacts/*.json)
+#   provider  -&gt;  the backend replays that contract against the real API
+#   deploy-e1 -&gt;  (optional) only after both pass, and only on main
+#
+# Make &quot;Contract tests / provider&quot; a required check (Settings &gt; Branches) so a broken
+# contract can&#x27;t be merged.
+name: Contract tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: contract-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PACT_DO_NOT_TRACK: &#x27;true&#x27;
+
+jobs:
+  consumer:
+    name: consumer (Android app writes the contract)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: &#x27;21&#x27;
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the Pact consumer test
+        working-directory: android
+        run: ./gradlew :app:testDevDebugUnitTest --tests &quot;*AccountsPactTest*&quot; --console=plain
+
+      - name: Upload the contract
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacts
+          path: pacts/
+          if-no-files-found: error
+
+  provider:
+    name: provider (backend honours the contract)
+    needs: consumer
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: &#x27;22&#x27;
+          cache: npm
+          cache-dependency-path: backend/functions/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend/functions
+        run: npm ci
+
+      - name: Download the contract from the consumer job
+        uses: actions/download-artifact@v4
+        with:
+          name: pacts
+          path: pacts/
+
+      - name: Verify the provider against the contract
+        working-directory: backend/functions
+        run: npm run test:pact
+
+  # Optional: deploy to E1 only when the contract holds. Off until you set
+  # the repository variable DEPLOY_E1=true and add the secrets described in
+  # docs/guides/pact-get-accounts.pdf (Part 3).
+  deploy-e1:
+    name: deploy to E1
+    needs: [consumer, provider]
+    if: &gt;-
+      github.ref == &#x27;refs/heads/main&#x27; &amp;&amp;
+      github.event_name == &#x27;push&#x27; &amp;&amp;
+      vars.DEPLOY_E1 == &#x27;true&#x27;
+    runs-on: ubuntu-latest
+    environment: e1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: &#x27;22&#x27;
+
+      - name: Install
+        run: npm ci &amp;&amp; npm --prefix backend/functions ci
+
+      - name: Write the E1 functions config from a secret
+        run: printf &#x27;%s\n&#x27; &quot;$E1_FUNCTIONS_ENV&quot; &gt; backend/functions/.env.mbdemo-e1
+        env:
+          E1_FUNCTIONS_ENV: ${{ secrets.E1_FUNCTIONS_ENV }}
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy
+        run: npx firebase deploy --project mbdemo-e1 --non-interactive --force</code></pre>
+<ul>
+  <li><b><code>consumer</code></b> runs the Kotlin test on a Linux runner and uploads <code>pacts/</code> as a build <b>artifact</b>.</li>
+  <li><b><code>provider</code></b> (<code>needs: consumer</code>) downloads that exact file and verifies the backend from the <b>same commit</b>.</li>
+  <li><b><code>deploy-e1</code></b> runs only on <code>main</code>, only after both pass, and only once you switch it on (below).</li>
+</ul>
+
+<h3><span class="step">11</span>Commit, push and open a pull request</h3>
+<pre class="code "><code>cd /c/Users/jack_/GIT/moneybox-addmoney-demo
+git add android/gradle/libs.versions.toml android/app/build.gradle.kts \
+        android/app/src/test/java/com/mbdemo/app/contract/ \
+        backend/functions/package.json backend/functions/package-lock.json \
+        backend/functions/vitest.pact.config.mjs backend/functions/test/contract/ \
+        .github/workflows/contract-tests.yml pacts/
+git commit -m &quot;Add Pact contract test for GET /accounts and run it in CI&quot;
+git push -u origin pact-get-accounts
+gh pr create --fill</code></pre>
+<p>Open the PR on GitHub. Under <b>Checks</b> you'll see <i>Contract tests</i> with the two jobs. The first consumer run takes a few
+minutes while Gradle and the Android SDK warm up; later runs are faster.</p>
+<div class="box tip"><strong>Should <code>pacts/</code> be committed?</strong> Optional. CI regenerates it every run, so the artifact is the source of
+  truth. Committing it lets reviewers see contract changes in the PR diff, which is a nice review aid.</div>
+
+<h3><span class="step">12</span>Make it a required check</h3>
+<p>GitHub: <b>Settings &rarr; Rules &rarr; Rulesets &rarr; New branch ruleset</b> (or <b>Settings &rarr; Branches &rarr; Add rule</b>):</p>
+<ul>
+  <li>Target: <code>main</code>.</li>
+  <li>Turn on <b>Require a pull request before merging</b> and <b>Require status checks to pass</b>.</li>
+  <li>Add the check <b>provider (backend honours the contract)</b>. It only appears in the list after the workflow has run once.</li>
+</ul>
+<p>Now prove it: on your branch, repeat break #2 (rename <code>totalValuePence</code>), push, and watch the PR go red with the merge
+button blocked. Undo it, push, and it goes green.</p>
+
+<h3><span class="step">13</span>(Optional) Deploy to E1 only when the contract holds</h3>
+<p>The <code>deploy-e1</code> job is already in the workflow, switched off. To switch it on:</p>
+<ol>
+  <li><b>Service account:</b> Google Cloud console for <code>mbdemo-e1</code> &rarr; IAM &rarr; Service accounts &rarr; create
+    <code>github-deploy</code> with the <i>Firebase Admin</i> role (plus <i>Cloud Functions Admin</i>, <i>Service Account User</i>,
+    <i>Cloud Scheduler Admin</i> and <i>Artifact Registry Administrator</i> for functions). Create a JSON key.</li>
+  <li><b>Repo secrets</b> (Settings &rarr; Secrets and variables &rarr; Actions): <code>FIREBASE_SERVICE_ACCOUNT</code> = the JSON key, and
+    <code>E1_FUNCTIONS_ENV</code> = the contents of your local <code>backend/functions/.env.mbdemo-e1</code>.</li>
+  <li><b>Repo variable:</b> <code>DEPLOY_E1</code> = <code>true</code>. Optionally create an <code>e1</code> environment with required reviewers.</li>
+</ol>
+<div class="box warn"><strong>Treat these secrets with care</strong> The service-account key can deploy to your Firebase project. Never paste it
+  into code, logs or the repo, which is public. GitHub masks secrets in logs. Delete the key in Google Cloud if it might have leaked. A more
+  secure alternative is Workload Identity Federation (no stored key), worth a mention in the interview.</div>
+
+<h3>How this maps to your test plan</h3>
+<table>
+  <tr><th>Test plan</th><th>Where it lives in the pipeline</th></tr>
+  <tr><td>"API and contract" layer of the pyramid</td><td>This workflow: Pact for app &harr; API. The Plaid contract is the next candidate (Part 4 note).</td></tr>
+  <tr><td>Run on each merge to main</td><td><code>on: push: branches: [main]</code>, plus every PR, made a required check.</td></tr>
+  <tr><td><code>@smoke</code> on merge, <code>@regression</code> on release</td><td>Contract tests are cheap enough to run always. Appium <code>@smoke</code>
+    and Playwright API suites slot in as later jobs that <code>need</code> this one.</td></tr>
+  <tr><td>Environments Dev / E1 / E2 / E3</td><td>Dev = local; E1 = <code>deploy-e1</code> after green; E2/E3 = later jobs gated on E1 checks and,
+    with a broker, on <code>can-i-deploy --to-environment</code>.</td></tr>
+</table>
+
+<h2 class="page-break">6. Part 4 (optional): a Pact Broker and can-i-deploy</h2>
+<p>So far the contract travels as a CI artifact. That's enough here, because the app and the API live in <b>one repo</b> and are verified
+from the <b>same commit</b>. A <b>Pact Broker</b> (self-hosted, or PactFlow, which has a free tier) is worth it when:</p>
+<ul>
+  <li>the consumer and provider are in <b>different repos</b> or released <b>on different schedules</b>;</li>
+  <li>you need to know "is the app version <i>in the App Store</i> compatible with the API I'm about to deploy?" That is
+    <code>can-i-deploy</code>, which checks the versions actually <b>deployed</b> to each environment;</li>
+  <li>several consumers (iOS, Android, web) depend on one API.</li>
+</ul>
+<p>The flow, using the official <code>pactfoundation/pact-cli</code> Docker image (needs a broker URL and token as CI secrets):</p>
+<pre class="code "><code># Consumer job: publish the contract, tagged with the commit and branch
+docker run --rm -v &quot;$PWD/pacts:/pacts&quot; -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
+  pactfoundation/pact-cli:latest pact-broker publish /pacts \
+  --consumer-app-version &quot;$GITHUB_SHA&quot; --branch &quot;$GITHUB_REF_NAME&quot;
+
+# Provider test: fetch pacts from the broker instead of a file, and publish the result
+#   new Verifier({ ..., pactBrokerUrl: process.env.PACT_BROKER_BASE_URL,
+#     pactBrokerToken: process.env.PACT_BROKER_TOKEN,
+#     consumerVersionSelectors: [{ mainBranch: true }, { deployedOrReleased: true }],
+#     publishVerificationResult: process.env.CI === &#x27;true&#x27;,
+#     providerVersion: process.env.GITHUB_SHA,
+#     providerVersionBranch: process.env.GITHUB_REF_NAME })
+
+# Before deploying the API to E1: is it compatible with everything already in E1?
+docker run --rm -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
+  pactfoundation/pact-cli:latest pact-broker can-i-deploy \
+  --pacticipant mbdemo-api --version &quot;$GITHUB_SHA&quot; --to-environment e1
+
+# After a successful deploy: tell the broker what is now in E1
+docker run --rm -e PACT_BROKER_BASE_URL -e PACT_BROKER_TOKEN \
+  pactfoundation/pact-cli:latest pact-broker record-deployment \
+  --pacticipant mbdemo-api --version &quot;$GITHUB_SHA&quot; --environment e1</code></pre>
+<p class="small">This part was not run for this guide, because it needs a broker account. The commands follow the Pact CLI's documented usage.
+Create the environments (<code>e1</code>, <code>e2</code>, <code>e3</code>) in the broker first.</p>
+<div class="box why"><strong>The Plaid contract</strong> You can't make Plaid run your provider verification. For third-party APIs, use
+  <b>bi-directional contract testing</b> (a PactFlow feature): your consumer Pact is compared with the provider's published OpenAPI spec instead.
+  The same idea already applies to the spec you wrote for MB-Demo (<code>backend/openapi.yaml</code>).</div>
+
+<h2>7. Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Cause and fix</th></tr>
+  <tr><td><code>Method accountsPact does not conform required method signature 'public ...RequestResponsePact xxx(PactDslWithProvider builder)'</code></td>
+      <td>With the JUnit 4 rule, the <code>@Pact</code> method must return <code>RequestResponsePact</code> and end with <code>.toPact()</code>,
+        not <code>V4Pact</code> / <code>.toPact(V4Pact::class.java)</code>. (I hit this while writing the guide.)</td></tr>
+  <tr><td>Gradle: <code>Unresolved reference: android</code> / <code>testOptions</code> / <code>testImplementation</code></td>
+      <td>The lines went into <code>android/build.gradle.kts</code> (project level). Undo that (<code>git checkout -- android/build.gradle.kts</code>)
+      and add them to <code>android/app/build.gradle.kts</code>, inside its existing blocks.</td></tr>
+  <tr><td>Gradle/Kotlin: <code>Unresolved reference</code> on a single word such as <code>them.</code></td>
+      <td>A comment split over two lines when copied from the PDF. Join it back up, or start the second line with <code>//</code>.</td></tr>
+  <tr><td>Consumer passes but no <code>pacts/</code> folder appears</td><td>The <code>pact.rootDir</code> system property is missing from
+      <code>testOptions</code>, so Pact wrote to <code>android/app/build/pacts</code>. Check step 1.</td></tr>
+  <tr><td>Provider: <code>ENOENT</code> / pact file not found</td><td>Run the consumer test first. The path is resolved from the test file:
+      <code>../../../../pacts/mbdemo-app-mbdemo-api.json</code>.</td></tr>
+  <tr><td>Provider: <code>State change ... failed</code> or "no state handler"</td><td>The <code>stateHandlers</code> key must match the
+      <code>given(...)</code> text exactly, including the <code>&amp;</code>.</td></tr>
+  <tr><td>Provider: 401 <code>UNAUTHENTICATED</code></td><td>The <code>requestFilter</code> isn't swapping the token, or <code>verifyIdToken</code>
+      expects a different value.</td></tr>
+  <tr><td>Gradle: "Unsupported class file major version" or a Java error</td><td>Gradle is using Java 20 from PATH. Set <code>JAVA_HOME</code> to
+      Android Studio's JBR (see Before you start).</td></tr>
+  <tr><td>CI: provider job can't find the native Pact library</td><td>The lockfile must include
+      <code>@pact-foundation/pact-core-linux-x64-glibc</code>. Re-run <code>npm install</code> with npm 7+ and commit the lockfile.</td></tr>
+  <tr><td>"We are tracking events anonymously..."</td><td>Pact's usage statistics. Disabled here with <code>PACT_DO_NOT_TRACK=true</code>.</td></tr>
+</table>
+
+<h2>8. Checklist and interview talking points</h2>
+<ul class="check">
+  <li>Consumer test passes and writes <code>pacts/mbdemo-app-mbdemo-api.json</code></li>
+  <li>I can explain every matcher in the pact file</li>
+  <li>Provider verification passes</li>
+  <li>Breaks #2, #3 and #4 each fail with the expected message (then undone)</li>
+  <li>Workflow green on a PR; red when I push break #2</li>
+  <li>Provider check is required on <code>main</code></li>
+  <li>(Optional) <code>deploy-e1</code> switched on with secrets; (optional) broker with can-i-deploy</li>
+</ul>
+<h3>Talking points</h3>
+<ul>
+  <li><b>Why contract tests?</b> They catch "the app and the API disagree" in seconds, without a full end-to-end environment. In the
+    pyramid they sit below Appium, which is slow and flaky for that job.</li>
+  <li><b>Consumer-driven:</b> the app states what it needs, so the API team learns exactly which changes are safe. Extra fields are free;
+    removing or retyping a used field is caught before merge.</li>
+  <li><b>Type matching:</b> contracts don't pin values, so changing data doesn't break them; only changing the shape does.</li>
+  <li><b>Provider states</b> keep verification deterministic, like the seed data the emulator tests use.</li>
+  <li><b>Pipeline:</b> on every PR, required to merge, and gates the E1 deploy. With a broker, <code>can-i-deploy</code> extends this to
+    "what's actually live in E2/E3 and on customers' phones".</li>
+  <li><b>Risk link:</b> the test plan's highest risk is a deposit completing but the balance not updating. This contract guarantees the
+    Home screen's balance and Processing fields keep the shape the app relies on, which is one layer of that defence.</li>
+  <li><b>Next:</b> more interactions (POST /deposits with idempotency, the 422 error shape), a Plaid bi-directional contract, and
+    <code>can-i-deploy</code> once the app ships to stores.</li>
+</ul>
+
+<h2 class="page-break">9. After this guide: what was built from it</h2>
+<div class="box why"><strong>Who did what</strong>
+  The <code>GET /accounts</code> contract in this repo was built <b>by hand by jackt24</b>, following this guide: the consumer test,
+  the provider verification and the workflow (PR #1, with the CI fix in PR #2). The remaining endpoints were then added
+  with Claude Code, using that hand-written test as the pattern.</div>
+<p>The contract now covers every call the app makes (nine interactions):</p>
+<table>
+  <tr><th>Interaction</th><th>Response</th><th>Written by</th></tr>
+  <tr><td><code>GET /accounts</code></td><td>200</td><td><b>jackt24, by hand</b></td></tr>
+  <tr><td><code>POST /deposits</code>, bank transfer</td><td>201 <code>AWAITING_AUTH</code> + <code>authUrl</code></td><td>Claude Code</td></tr>
+  <tr><td><code>POST /deposits</code>, weekly collection</td><td>201 <code>SCHEDULED</code></td><td>Claude Code</td></tr>
+  <tr><td><code>POST /deposits</code>, over the LISA allowance</td><td>422 <code>LISA_LIMIT_EXCEEDED</code></td><td>Claude Code</td></tr>
+  <tr><td><code>POST /deposits</code>, not eligible</td><td>403 <code>USER_NOT_ELIGIBLE</code></td><td>Claude Code</td></tr>
+  <tr><td><code>POST /deposits</code>, bank connection down</td><td>502 <code>PROVIDER_UNAVAILABLE</code></td><td>Claude Code</td></tr>
+  <tr><td><code>GET /deposits/{id}</code></td><td>200</td><td>Claude Code</td></tr>
+  <tr><td><code>GET /deposits/{id}</code>, unknown id</td><td>404 <code>DEPOSIT_NOT_FOUND</code></td><td>Claude Code</td></tr>
+  <tr><td><code>POST /deposits/{id}/cancel</code></td><td>200 <code>ABANDONED</code></td><td>Claude Code</td></tr>
+</table>
+<ul>
+  <li><b>Consumer:</b> <code>DepositsPactTest.kt</code> sits next to <code>AccountsPactTest.kt</code> and writes into the same pact file.
+    It calls through the app's repository, so the error cases also check the app reads the error code it shows the customer.</li>
+  <li><b>Provider:</b> the same verification file gained three provider states, a fake bank connection a state can take down,
+    and a sign-in per state (alex or sam).</li>
+  <li><b>CI:</b> the consumer job's filter changed from <code>--tests "*AccountsPactTest*"</code> to
+    <code>--tests "com.mbdemo.app.contract.*"</code>, so new contract tests run automatically.</li>
+</ul>
+<p class="small">To try extending it yourself, the step-by-step pattern is the same as Parts 1 and 2: add an interaction with a
+  <code>given(...)</code> sentence, then add a matching state handler on the provider side.</p>
+
+</body>
+</html>

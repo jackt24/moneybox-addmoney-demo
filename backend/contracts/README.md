@@ -1,5 +1,6 @@
 # Payment provider contract
 
+> The contract between the app and our API is a Pact file, [`../../pacts/`](../../pacts/) (see the main README).
 > Our own API is described in [`../openapi.yaml`](../openapi.yaml). Its `WebhookEvent` schema mirrors
 > `webhook-event.schema.json` below: keep them in step.
 
