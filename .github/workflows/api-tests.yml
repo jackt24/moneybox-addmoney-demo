@@ -34,14 +34,26 @@ jobs:
       - run: npm ci
 
       - name: Run API tests
-        run: npx cucumber-js
         env:
           FIREBASE_API_KEY: ${{ secrets.MBDEMO_E1_API_KEY }}
           TEST_ROUTES_TOKEN: ${{ secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
+        run: |
+          if [ -z "$FIREBASE_API_KEY" ] || [ -z "$TEST_ROUTES_TOKEN" ]; then
+            echo "::error::Missing secrets MBDEMO_E1_API_KEY / MBDEMO_E1_TEST_ROUTES_TOKEN. See tests/api/README.md"; exit 1
+          fi
+          npx cucumber-js
+
+      # Pass/fail counts and any failures on the run's summary page; full reports are in the artifact below.
+      - name: Summarise results
+        if: ${{ !cancelled() && hashFiles('tests/api/reports/summary.txt') != '' }}
+        run: |
+          { echo '## API tests'; echo '```'; cat reports/summary.txt; echo '```';
+            echo 'Download the **api-test-report** artifact for the HTML report (cucumber.html).'; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: api-test-report
           path: tests/api/reports/
+          if-no-files-found: ignore
           retention-days: 14

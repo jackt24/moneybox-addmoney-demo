@@ -11,7 +11,10 @@
     ],
     "format": [
       "progress-bar",
-      "html:reports/cucumber.html"
+      "html:reports/cucumber.html",
+      "junit:reports/junit.xml",
+      "json:reports/cucumber.json",
+      "summary:reports/summary.txt"
     ]
   }
 }

@@ -43,7 +43,8 @@ export const config = {
     services: [['appium', { args: { port: 4723 }, logPath: './artifacts' }]],
 
     framework: 'cucumber',
-    reporters: ['spec'],
+    // Console output, plus a JUnit XML report per run in artifacts/reports (uploaded by CI).
+    reporters: ['spec', ['junit', { outputDir: './artifacts/reports', outputFileFormat: (o) => `e2e-${o.cid}.xml` }]],
     cucumberOpts: {
         require: ['./support/*.js', './steps/*.js'],
         // e.g. TAGS="@smoke" or TAGS="@smoke or @regression". Empty runs everything.
