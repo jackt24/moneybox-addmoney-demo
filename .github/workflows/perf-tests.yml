@@ -1,0 +1,59 @@
+# k6 performance tests (tests/perf) against E1, run in Grafana Cloud k6. Runs on every merge to main, alongside
+# the UI, API and contract checks, or on demand (Actions → Performance tests → Run workflow).
+# A broken threshold (p95 over 800 ms, or more than 1% errors) fails this check, so the build isn't promoted past E1.
+name: Performance tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The deposit journey creates data and the test resets E1 at the end, like the API and Appium suites,
+# so it shares their group: runs never overlap (and a perf run never measures E1 mid-reset).
+concurrency:
+  group: e2e-e1
+  cancel-in-progress: false
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      K6_CLOUD_TOKEN: ${{ secrets.K6_CLOUD_TOKEN }}
+      K6_CLOUD_STACK_ID: ${{ vars.K6_CLOUD_STACK_ID }}
+      K6_CLOUD_PROJECT_ID: ${{ vars.K6_CLOUD_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: grafana/setup-k6-action@v1
+
+      # Runs in Grafana Cloud (London). The sign-in details and the E1 test routes token come from the
+      # Grafana Cloud secrets firebase-api-key, test-email, test-password and test-routes-token, so
+      # GitHub only holds the Grafana token.
+      - name: Run the load test on E1
+        run: |
+          if [ -z "$K6_CLOUD_TOKEN" ] || [ -z "$K6_CLOUD_STACK_ID" ] || [ -z "$K6_CLOUD_PROJECT_ID" ]; then
+            echo "::error::Missing K6_CLOUD_TOKEN secret or K6_CLOUD_STACK_ID / K6_CLOUD_PROJECT_ID variables. See tests/perf/README.md"; exit 1
+          fi
+          set -o pipefail
+          mkdir -p tests/perf/reports
+          k6 cloud run tests/perf/api-load.js 2>&1 | tee tests/perf/reports/k6-output.txt
+
+      # The full results (graphs per endpoint, thresholds) are in Grafana Cloud: link on the run's summary page.
+      - name: Summarise results
+        if: ${{ !cancelled() && hashFiles('tests/perf/reports/k6-output.txt') != '' }}
+        run: |
+          url=$(grep -oE 'https://[^ ]+/runs/[0-9]+' tests/perf/reports/k6-output.txt | head -1)
+          { echo '## Performance tests'; echo '```'; grep -v 'running (' tests/perf/reports/k6-output.txt | tail -n 15; echo '```';
+            if [ -n "$url" ]; then echo "Full results in Grafana Cloud: $url"; fi; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: perf-test-report
+          path: tests/perf/reports/
+          if-no-files-found: ignore
+          retention-days: 14
