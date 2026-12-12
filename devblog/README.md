@@ -19,5 +19,7 @@ first time they appear.
 | 11 | [Contracts for every endpoint the app calls](11-pact-all-app-endpoints.md) | Deposits added to the contract (create, poll, cancel, and the error codes the app shows), following the GET /accounts pattern |
 | 12 | [Appium + Cucumber end-to-end tests](12-appium-cucumber-e2e.md) | Why `id=` found nothing, automation ids for every element, and the plan's BDD scenarios run on an emulator in GitHub Actions against E1/E2 |
 | 13 | [k6 performance tests in Grafana Cloud](13-k6-performance-tests.md) | A small load test of every customer endpoint on E1 that fails the build if p95 goes over 800 ms, and why the secrets have dashes |
+| 14 | [Playwright + Cucumber API tests](14-playwright-cucumber-api-tests.md) | 21 BDD scenarios against the live E1 API: accounts, deposits, the rules, bank outcomes, and test data reset before and after |
+| 15 | [One E1 pipeline, and a tidy-up](15-one-e1-pipeline.md) | Contract → deploy → API → UI → perf on every merge, one step after another, and one place for every secret |
 
-**Next up:** deploying E2, the k6 spike test, then one pipeline promoting builds through every environment.
+**Next up:** switching on the E1 deploy step, unit tests in CI, then E2 and the k6 spike test.

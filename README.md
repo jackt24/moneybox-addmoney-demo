@@ -16,11 +16,11 @@ test plan** on something real, rather than on slides.
 2. Open the downloaded file. If Android asks, allow your browser to **install unknown apps**.
 3. Open **MB-Demo E1** and sign in with a test customer (password **`Passw0rd!`** for all):
 
-   | Email | Try |
-   | --- | --- |
-   | `alex@mbdemo.test` | The happy path: **Add money** → £200 → Stocks & Shares ISA → Investment → **Deposit instantly** → **Approve** at the mock bank. You land back on Home with "£200.00 processing", and it shows **Completed** about 20 seconds later |
-   | `sam@mbdemo.test` | Not eligible for instant transfer: only "Add to my next collection" is available |
-   | `jo@mbdemo.test` | Almost at the £20,000 ISA allowance: try £200 and see the limit message |
+   | Email | Who they are | Try |
+   | --- | --- | --- |
+   | `alex@mbdemo.test` | Eligible for IBT. Lifetime ISA (£3,000 allowance left) + Stocks & Shares ISA. Total £8,072.80 | The happy path: **Add money** → £200 → Stocks & Shares ISA → Investment → **Deposit instantly** → **Approve** at the mock bank. You land back on Home with "£200.00 processing", and it shows **Completed** about 20 seconds later |
+   | `sam@mbdemo.test` | **Not** eligible for IBT: Weekly Collection only | Only "Add to my next collection" is available |
+   | `jo@mbdemo.test` | Stocks & Shares ISA only, **£100** of ISA allowance left | Try £200 and see the limit message |
 
    At the bank you can also **Reject** or **Cancel**, or close the tab, to see the failure paths.
 
@@ -41,6 +41,37 @@ The demo runs against the live **E1** environment, which everyone shares. The da
 | `tests/api/` | Playwright + Cucumber API suite (BDD scenarios), run in GitHub Actions against E1 on every merge to main | API tests, BDD scenarios |
 | `tests/perf/` | k6 load test of every customer API endpoint (reads + the Add Money journey), run in Grafana Cloud against E1 on every merge to main; fails if p95 > 800 ms | Performance (k6) |
 | `devblog/` | Stage-by-stage write-up | |
+
+## How testing works
+
+Five layers, from the bottom of the test pyramid up. Each has its own folder, README and devblog post.
+
+| Layer | Tool | What it proves | Runs against | When |
+| --- | --- | --- | --- | --- |
+| Unit | Vitest (backend), JUnit + Turbine (app) | The rules: limits, state machine, view models | Code only | Locally: `npm run test:backend`, `./gradlew testDevDebugUnitTest` |
+| Contract | [Pact](#contract-tests-pact) | The app and the API agree on every request and response the app uses | Code only, in CI | Every PR, and step 1 of the E1 pipeline |
+| API | [Playwright + Cucumber](tests/api/README.md) | Every endpoint and business rule, on a real deployment | E1 | E1 pipeline, or on demand |
+| UI | [Appium + WebdriverIO + Cucumber](tests/e2e/README.md) | The customer's journey on a real Android device | E1 (or E2) | PRs that touch the app (`@smoke`), E1 pipeline, or on demand with any tags |
+| Performance | [k6 + Grafana Cloud](tests/perf/README.md) | Fast enough under load: p95 under **800 ms**, under 1% errors | E1 | E1 pipeline, or on demand |
+
+### The E1 pipeline
+Every merge to `main` runs [`e1-pipeline.yml`](.github/workflows/e1-pipeline.yml): one step after another, each
+only if the one before passed. A build is ready to promote past E1 (to E2/E3, once they exist) only when the
+whole pipeline is green.
+
+```mermaid
+flowchart LR
+  M["merge to main"] --> C["Contract<br/>(Pact)"] --> D["Deploy to E1<br/>(when switched on)"] --> A["API tests"] --> U["UI @smoke"] --> P["Performance<br/>p95 < 800 ms"] --> G["✅ ready to promote"]
+```
+
+- **The deploy step is off** until the repo variable `DEPLOY_E1` is `true` and its two secrets exist (see
+  [Secrets](#secrets)). Until then, the tests run against whatever was last deployed to E1 by hand
+  (`npx firebase deploy --project mbdemo-e1`).
+- **API, UI and performance tests reset E1's test data**, so only one of them uses E1 at a time. The pipeline
+  and each suite's own workflow share the `e2e-e1` concurrency group.
+- **API tests don't run on pull requests**: they test what's deployed on E1, not the PR's code. Pact checks
+  the PR's code instead.
+- Each step is its own workflow, so you can run any suite alone: Actions → pick the workflow → **Run workflow**.
 
 ```mermaid
 flowchart LR
@@ -88,15 +119,8 @@ cd android && ./gradlew installDevDebug
 On Windows, if `java -version` is older than 21, point the emulators at Android Studio's JDK first:
 `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"` (PowerShell).
 
-Open **MB-Demo Dev**, tap a test account chip, then **Add money**.
-
-### Test customers (password `Passw0rd!`)
-
-| Email | Notes |
-| --- | --- |
-| `alex@mbdemo.test` | Eligible for IBT. Lifetime ISA (£3,000 allowance left) + Stocks & Shares ISA. Total £8,072.80 |
-| `sam@mbdemo.test` | **Not** eligible for IBT: Weekly Collection only |
-| `jo@mbdemo.test` | Stocks & Shares ISA only, **£100** of ISA allowance left (boundary testing) |
+Open **MB-Demo Dev**, tap a test account chip (the [test customers](#-try-it-on-your-android-phone-2-minutes-nothing-else-to-install)
+above, same password), then **Add money**.
 
 ## Environments
 
@@ -126,31 +150,24 @@ cd android && ./gradlew testDevDebugUnitTest           # 49 Android unit tests (
 npm --prefix backend/functions run test:pact           # Pact provider verification (run the Android tests first)
 cd android && ./gradlew connectedDevDebugAndroidTest   # 11 instrumented tests (needs a device)
 bash scripts/smoke.sh                                  # API smoke check against the emulators
-k6 cloud run tests/perf/api-load.js                    # k6 load test on E1, in Grafana Cloud (see tests/perf/README.md)
+npm run test:api                                       # API tests on E1 (needs tests/api/.env)
+npm run test:e2e                                       # Appium tests (needs a device and Appium; usually run in CI)
+npm run test:perf                                      # k6 on E1 from your PC (needs tests/perf/secrets.txt and k6)
 ```
-
-### E1 checks
-Every merge to `main` runs four kinds of test against the code on E1. All four must be green before a build is
-promoted past E1 (to E2/E3, once those exist):
-
-| Check | Workflow | Fails when |
-| --- | --- | --- |
-| UI | e2e | An Appium `@smoke` scenario fails |
-| API | API tests | A Cucumber API scenario fails |
-| Pact | Contract tests | The API no longer honours the app's contract |
-| Perf | Performance tests | `p95` response time over **800 ms**, more than 1% errors, or a failed check ([why 800 ms](tests/perf/README.md#thresholds-the-e1-check)) |
+Each suite's README says what its `.env` or `secrets.txt` holds; the values are in [Secrets](#secrets).
 
 ### Test reports from CI
-Every run in GitHub Actions uploads its reports, including failed runs. Open the run (Actions tab), scroll to
-**Artifacts**, download the zip, and open the HTML file in a browser.
+Every run in GitHub Actions uploads its reports, including failed runs. Open the run (Actions tab: the
+**E1 pipeline** run for a merge, or the suite's own run), scroll to **Artifacts**, download the zip, and open
+the HTML file in a browser.
 
-| Tests | Workflow | Artifact | Open this |
-| --- | --- | --- | --- |
-| UI (Appium + Cucumber) | e2e | `ui-test-report-e1` | `reports/ui-test-report.html`; failure screenshots and `wdio-appium.log` alongside |
-| API (Playwright + Cucumber) | API tests | `api-test-report` | `cucumber.html` (also `junit.xml`, `cucumber.json`, `summary.txt`) |
-| Contract: consumer (Android app) | Contract tests | `contract-consumer-report` | `reports/tests/testDevDebugUnitTest/index.html` |
-| Contract: provider (backend) | Contract tests | `contract-provider-report` | `contract-provider-report.html`; `contract-provider-verification.txt` lists every interaction checked, next to the pact file |
-| Performance (k6) | Performance tests | `perf-test-report` | `k6-output.txt`. The full results, with graphs per endpoint, are in Grafana Cloud: the link is on the run's summary page |
+| Tests | Artifact | Open this |
+| --- | --- | --- |
+| UI (Appium + Cucumber) | `ui-test-report-e1` | `reports/ui-test-report.html`; failure screenshots and `wdio-appium.log` alongside |
+| API (Playwright + Cucumber) | `api-test-report` | `cucumber.html` (also `junit.xml`, `cucumber.json`, `summary.txt`) |
+| Contract: consumer (Android app) | `contract-consumer-report` | `reports/tests/testDevDebugUnitTest/index.html` |
+| Contract: provider (backend) | `contract-provider-report` | `contract-provider-report.html`; `contract-provider-verification.txt` lists every interaction checked, next to the pact file |
+| Performance (k6) | `perf-test-report` | `k6-output.txt`. The full results, with graphs per endpoint, are in Grafana Cloud: the link is on the run's summary page |
 
 Reports are kept for GitHub's default 90 days (14 for the API and performance tests).
 
@@ -174,10 +191,37 @@ The app (`mbdemo-app`) and the API (`mbdemo-api`) share a consumer-driven contra
 - Consumer tests: `android/app/src/test/java/com/mbdemo/app/contract/` (`AccountsPactTest.kt` is the hand-written one;
   `DepositsPactTest.kt` covers the rest).
 - Provider verification: `backend/functions/test/contract/accounts.provider.pact.ts`.
-- CI: `.github/workflows/contract-tests.yml` runs both on every pull request and merge to `main`.
+- CI: `.github/workflows/contract-tests.yml` runs both on every pull request, and as step 1 of the E1 pipeline on every merge to `main`.
+  The [Pact guide](docs/guides/pact-get-accounts.pdf) shows this workflow as it was when written, with the
+  `deploy-e1` job inside it. That job has since moved to the [E1 pipeline](#the-e1-pipeline).
 
 Endpoints the app doesn't call aren't in this contract. The webhook and Plaid boundary are covered by the schemas in
 `backend/contracts/`, and test-support routes by the OpenAPI conformance test.
+
+## Secrets
+
+Everything CI needs, in one place. **GitHub**: Settings → Secrets and variables → Actions. **Grafana Cloud**:
+Testing & synthetics → Performance → Settings (Grafana's names can't contain underscores, hence the dashes).
+
+| Name | Where | Used by | Value |
+| --- | --- | --- | --- |
+| `MBDEMO_E1_API_KEY` | GitHub secret | UI, API | `android/app/src/e1/google-services.json`: the `com.mbdemo.app.e1` client's `api_key[0].current_key` |
+| `MBDEMO_E1_APP_ID` | GitHub secret | UI | The same client's `client_info.mobilesdk_app_id` |
+| `MBDEMO_E1_TEST_ROUTES_TOKEN` | GitHub secret | UI, API | `TEST_ROUTES_TOKEN` in `backend/functions/.env.mbdemo-e1` |
+| `MBDEMO_E1_TEST_PASSWORD` | GitHub secret | UI, API | The test customers' password (`SEED_PASSWORD` in `backend/functions/src/service/seed.ts`) |
+| `MBDEMO_E2_…` (same four) | GitHub secret | UI on E2 | The same, from E2's files, once `mbdemo-e2` exists |
+| `K6_CLOUD_TOKEN` | GitHub secret | Perf | A Grafana Cloud k6 token (Performance → Settings → Access) |
+| `K6_CLOUD_STACK_ID`, `K6_CLOUD_PROJECT_ID` | GitHub secret | Perf | Your Grafana Cloud stack id and k6 project id |
+| `firebase-api-key` | Grafana Cloud secret | Perf | Same value as `MBDEMO_E1_API_KEY` |
+| `test-email` | Grafana Cloud secret | Perf | `alex@mbdemo.test` |
+| `test-password` | Grafana Cloud secret | Perf | Same value as `MBDEMO_E1_TEST_PASSWORD` |
+| `test-routes-token` | Grafana Cloud secret | Perf | Same value as `MBDEMO_E1_TEST_ROUTES_TOKEN` |
+| `DEPLOY_E1` | GitHub **variable** | Deploy | `true` to switch on the pipeline's deploy step |
+| `FIREBASE_SERVICE_ACCOUNT` | GitHub secret | Deploy | A Google Cloud service account key (JSON) with permission to deploy `mbdemo-e1` |
+| `E1_FUNCTIONS_ENV` | GitHub secret | Deploy | The contents of `backend/functions/.env.mbdemo-e1` |
+
+For local runs, the suites read the same values from gitignored files: `tests/api/.env`,
+`tests/perf/secrets.txt` and `backend/functions/.env.mbdemo-e1`.
 
 ## Useful knobs for testing
 
@@ -220,6 +264,6 @@ Errors always look like `{"error": {"code": "LISA_LIMIT_EXCEEDED", "message": ".
 
 ## Roadmap
 
-Done: OpenAPI docs, Pact contract tests for every app endpoint, Playwright API tests, Appium + Cucumber E2E using the
-plan's BDD scenarios, and a k6 load test as an E1 check. Next (see the blog): deploy E2, k6 spike tests on `POST /deposits`
-and the webhook, then one pipeline promoting builds through each environment.
+Done: every layer of the plan's pyramid (unit, Pact, Playwright API, Appium E2E, k6) and one E1 pipeline running
+them in order on every merge. Next (see the blog): switch on the E1 deploy step, run the unit tests in CI, deploy
+E2 and promote to it from a green E1 pipeline, and a k6 spike test on `POST /deposits`.

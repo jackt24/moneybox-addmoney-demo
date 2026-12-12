@@ -40,15 +40,9 @@ any threshold is broken, k6 exits non-zero, the **Performance tests** check fail
 promoted past E1, like a failing UI, API or contract test.
 
 ## Secrets
-The Firebase sign-in details are **Grafana Cloud secrets** (Testing & synthetics → Performance → Settings),
-read with `k6/secrets`. Grafana's secret names don't allow underscores, hence the dashes:
-
-| Grafana Cloud secret | Value |
-| --- | --- |
-| `firebase-api-key` | E1 web API key |
-| `test-email` | `alex@mbdemo.test` |
-| `test-password` | the test customers' password |
-| `test-routes-token` | E1's test routes token (`TEST_ROUTES_TOKEN`), for the reset at the end |
+The sign-in details and E1's test routes token are **Grafana Cloud secrets**, read with `k6/secrets`:
+`firebase-api-key`, `test-email`, `test-password` and `test-routes-token`. Grafana's secret names can't contain
+underscores, hence the dashes. Values: [Secrets](../../README.md#secrets).
 
 ## Run it
 In Grafana Cloud (as CI does; needs `k6 cloud login` once):
@@ -56,19 +50,15 @@ In Grafana Cloud (as CI does; needs `k6 cloud login` once):
 k6 cloud run tests/perf/api-load.js
 ```
 Locally, with no Grafana Cloud quota used: create `tests/perf/secrets.txt` (gitignored) with the four
-`name=value` lines above, then:
+secrets as `name=value` lines, then:
 ```
-k6 run --secret-source=file=tests/perf/secrets.txt tests/perf/api-load.js
+npm run test:perf
 ```
 
 ## CI
-[`.github/workflows/perf-tests.yml`](../../.github/workflows/perf-tests.yml) runs the test in Grafana Cloud on every merge
-to `main`, and on demand. The run page shows k6's result and a link to the full results in Grafana Cloud; the
-`perf-test-report` artifact holds k6's output. It shares the `e2e-e1` concurrency group with the API and
-Appium suites, because all three reset E1's data. It needs, in the repo's Settings → Secrets and variables → Actions:
-
-| Name | Kind | Value |
-| --- | --- | --- |
-| `K6_CLOUD_TOKEN` | secret | A Grafana Cloud k6 token (Performance → Settings → Access) |
-| `K6_CLOUD_STACK_ID` | variable | Your Grafana Cloud stack id |
-| `K6_CLOUD_PROJECT_ID` | variable | The k6 project to run in |
+[`.github/workflows/perf-tests.yml`](../../.github/workflows/perf-tests.yml) runs the test in Grafana Cloud as the
+last step of the [E1 pipeline](../../README.md#the-e1-pipeline) on every merge to `main`, and can be run on its own
+from the Actions tab. The run page shows k6's result and a link to the full results in Grafana Cloud; the
+`perf-test-report` artifact holds k6's output. GitHub needs the secrets `K6_CLOUD_TOKEN`, `K6_CLOUD_STACK_ID` and
+`K6_CLOUD_PROJECT_ID`. Like the API and UI tests it resets E1's data, so all three share the `e2e-e1` concurrency
+group.

@@ -1,18 +1,19 @@
-# BDD API tests (tests/api): Cucumber + Playwright request, against E1. Runs on every merge to main,
-# or on demand (Actions → API tests → Run workflow).
+# BDD API tests (tests/api): Cucumber + Playwright request, against E1. Part of the E1 pipeline
+# (e1-pipeline.yml) on every merge to main, or on demand (Actions → API tests → Run workflow).
+# Not run on pull requests: they test what is deployed on E1, not the PR's code.
 name: API tests
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# The suite resets E1's test data, like the Appium suite, so it shares that suite's group: runs never overlap.
+# The suite resets E1's test data, so a run on its own waits for E1 to be free (e2e-e1).
+# Inside the E1 pipeline, the pipeline holds that group.
 concurrency:
-  group: e2e-e1
+  group: ${{ github.workflow == 'API tests' && 'e2e-e1' || format('api-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +41,7 @@ jobs:
           TEST_PASSWORD: ${{ secrets.MBDEMO_E1_TEST_PASSWORD }}
         run: |
           if [ -z "$FIREBASE_API_KEY" ] || [ -z "$TEST_ROUTES_TOKEN" ] || [ -z "$TEST_PASSWORD" ]; then
-            echo "::error::Missing secrets MBDEMO_E1_API_KEY / MBDEMO_E1_TEST_ROUTES_TOKEN / MBDEMO_E1_TEST_PASSWORD. See tests/api/README.md"; exit 1
+            echo "::error::Missing secrets MBDEMO_E1_API_KEY / MBDEMO_E1_TEST_ROUTES_TOKEN / MBDEMO_E1_TEST_PASSWORD. See the Secrets section of README.md"; exit 1
           fi
           npx cucumber-js
 
