@@ -38,6 +38,9 @@ export const config = {
     waitforTimeout: 15000,
     connectionRetryTimeout: 180000,
     connectionRetryCount: 2,
+    // The CI emulator sometimes stalls or crashes UiAutomator2 (app never appears, "instrumentation process
+    // is not running"). Retry a failed feature once in a fresh session; a real bug fails both attempts.
+    specFileRetries: 1,
 
     // Starts Appium from this folder's node_modules, with the UiAutomator2 driver installed next to it.
     services: [['appium', { args: { port: 4723 }, logPath: './artifacts' }]],
