@@ -1,0 +1,21 @@
+{
+  "name": "mbdemo-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Appium + WebdriverIO + Cucumber end-to-end tests for the MB-Demo Android app",
+  "scripts": {
+    "test": "wdio run ./wdio.conf.js",
+    "test:dry-run": "cucumber-js --dry-run --import \"support/*.js\" --import \"steps/*.js\" features"
+  },
+  "devDependencies": {
+    "@wdio/appium-service": "^10.2.0",
+    "@wdio/cli": "^10.2.0",
+    "@wdio/cucumber-framework": "^10.2.0",
+    "@wdio/junit-reporter": "^10.2.0",
+    "@wdio/local-runner": "^10.2.0",
+    "@wdio/spec-reporter": "^10.2.0",
+    "appium": "^4.0.2",
+    "appium-uiautomator2-driver": "^10.7.0",
+    "webdriverio": "^10.2.0"
+  }
+}

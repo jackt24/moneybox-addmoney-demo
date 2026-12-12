@@ -37,6 +37,8 @@ The demo runs against the live **E1** environment, which everyone shares. The da
 | `pacts/` | Pact contract between the app and the API, written by the app's contract tests (see below) | API and contract layer |
 | `mock-bank/` | The "customer's bank" page, served by Firebase Hosting | Third-party testability |
 | `scripts/` | Seed data, API smoke test, adb port forwarding | Test data |
+| `tests/e2e/` | Appium + WebdriverIO + Cucumber suite with page objects, run in GitHub Actions against E1/E2 | Mobile E2E, BDD scenarios |
+| `tests/api/` | Playwright + Cucumber API suite (BDD scenarios), run in GitHub Actions against E1 on every merge to main | API tests, BDD scenarios |
 | `devblog/` | Stage-by-stage write-up | |
 
 ```mermaid
@@ -159,7 +161,10 @@ Endpoints the app doesn't call aren't in this contract. The webhook and Plaid bo
 - **Analytics funnel**: `adb logcat -s MbDemoTelemetry` shows every funnel event and performance trace.
 - **Automation locators**: every element has a stable id in
   [`TestTags.kt`](android/app/src/main/java/com/mbdemo/app/ui/TestTags.kt), exposed to UiAutomator/Appium as
-  `resource-id`.
+  `resource-id`. The ids are bare (`login_email`, no `com.mbdemo.app.e1:id/` prefix), so Appium's plain `id`
+  strategy, which adds the package, finds nothing. Use
+  `$('android=new UiSelector().resourceId("login_email")')` (WebdriverIO) or
+  `AppiumBy.androidUIAutomator("new UiSelector().resourceId(\"login_email\")")` (Java).
 - **Chrome first-run screen** on a fresh emulator blocks the bank page. Skip it with:
   `adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"`
   then `adb shell am set-debug-app --persistent com.android.chrome`.

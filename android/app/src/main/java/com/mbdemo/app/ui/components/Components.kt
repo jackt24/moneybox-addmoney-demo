@@ -25,10 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mbdemo.app.data.DepositStatus
+import com.mbdemo.app.ui.TestTags
 import com.mbdemo.app.ui.theme.Negative
 import com.mbdemo.app.ui.theme.Positive
 
@@ -39,11 +42,17 @@ fun SelectorField(
     value: String,
     isPlaceholder: Boolean,
     tag: String,
+    labelTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(labelTag),
+        )
         Spacer(Modifier.height(6.dp))
         OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -61,12 +70,13 @@ fun SelectorField(
 
 @Composable
 fun Pill(text: String, modifier: Modifier = Modifier, container: Color, content: Color) {
-    // mergeDescendants: the tagged pill itself carries the text, so tests and Appium can read it.
+    // The tagged pill itself carries the text. mergeDescendants is not enough: Compose tests read the merged
+    // tree, but Android accessibility (Appium/UiAutomator) reads the unmerged one, where the tagged node had no text.
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
     }
@@ -93,7 +103,12 @@ fun BusyState(title: String, message: String?, tag: String, modifier: Modifier =
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             CircularProgressIndicator(Modifier.size(48.dp))
             Spacer(Modifier.height(24.dp))
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(TestTags.busyTitle(tag)),
+            )
             if (message != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -101,6 +116,7 @@ fun BusyState(title: String, message: String?, tag: String, modifier: Modifier =
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag(TestTags.busyMessage(tag)),
                 )
             }
         }

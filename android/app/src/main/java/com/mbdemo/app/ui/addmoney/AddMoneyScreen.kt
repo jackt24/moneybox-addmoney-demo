@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
@@ -136,9 +138,10 @@ fun AddMoneyContent(
     onBackToEntry: () -> Unit,
 ) {
     Scaffold(
+        modifier = Modifier.testTag(TestTags.ADD_MONEY_SCREEN),
         topBar = {
             TopAppBar(
-                title = { Text("Add money") },
+                title = { Text("Add money", Modifier.testTag(TestTags.ADD_MONEY_TITLE)) },
                 navigationIcon = {
                     IconButton(onClick = onClose, modifier = Modifier.testTag(TestTags.ADD_MONEY_CLOSE)) {
                         Icon(Icons.Default.Close, contentDescription = "Close")
@@ -150,11 +153,13 @@ fun AddMoneyContent(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.testTag(TestTags.ADD_MONEY_LOADING))
+                }
                 state.loadError != null -> CenteredColumn {
-                    Text(state.loadError, textAlign = TextAlign.Center)
+                    Text(state.loadError, textAlign = TextAlign.Center, modifier = Modifier.testTag(TestTags.ADD_MONEY_LOAD_ERROR))
                     Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onReload) { Text("Try again") }
+                    OutlinedButton(onClick = onReload, Modifier.testTag(TestTags.ADD_MONEY_LOAD_RETRY)) { Text("Try again") }
                 }
                 else -> when (val stage = state.stage) {
                     Stage.Entry -> EntryStage(state, onKey, onBackspace, onOpenSheet, onContinue)
@@ -207,6 +212,7 @@ private fun EntryStage(
                 value = account?.name ?: "Choose account",
                 isPlaceholder = account == null,
                 tag = TestTags.ADD_MONEY_ACCOUNT_SELECTOR,
+                labelTag = TestTags.ADD_MONEY_ACCOUNT_LABEL,
                 onClick = { onOpenSheet(Sheet.ACCOUNT) },
             )
             if (state.canChooseDestination) {
@@ -216,6 +222,7 @@ private fun EntryStage(
                     value = state.chosenDestination?.label() ?: "Choose destination",
                     isPlaceholder = state.chosenDestination == null,
                     tag = TestTags.ADD_MONEY_DESTINATION_SELECTOR,
+                    labelTag = TestTags.ADD_MONEY_DESTINATION_LABEL,
                     onClick = { onOpenSheet(Sheet.DESTINATION) },
                 )
                 if (state.chosenDestination == null) {
@@ -257,7 +264,7 @@ private val KEYS = listOf("123", "456", "789", ".0<")
 
 @Composable
 private fun Keypad(onKey: (Char) -> Unit, onBackspace: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(TestTags.KEYPAD)) {
         KEYS.forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { key ->
@@ -291,13 +298,15 @@ private fun Modifier.sheetForAutomation(tag: String) = semantics { testTagsAsRes
 private fun AccountSheet(state: AddMoneyState, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetForAutomation(TestTags.ACCOUNT_SHEET).navigationBarsPadding()) {
-            SheetTitle("Choose account")
+            SheetTitle("Choose account", TestTags.ACCOUNT_SHEET_TITLE)
             state.accounts.forEach { account ->
                 ListItem(
                     headlineContent = { Text(account.name) },
                     supportingContent = { Text(Money.format(account.balancePence)) },
                     trailingContent = { RadioButton(selected = account.id == state.selectedAccountId, onClick = null) },
-                    modifier = Modifier.clickable { onSelect(account.id) }.testTag(TestTags.accountOption(account.id)),
+                    modifier = Modifier
+                        .selectable(selected = account.id == state.selectedAccountId, role = Role.RadioButton) { onSelect(account.id) }
+                        .testTag(TestTags.accountOption(account.id)),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -310,7 +319,7 @@ private fun AccountSheet(state: AddMoneyState, onSelect: (String) -> Unit, onDis
 private fun DestinationSheet(chosen: Destination?, onChoose: (Destination) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetForAutomation(TestTags.DESTINATION_SHEET).navigationBarsPadding()) {
-            SheetTitle("Where would you like your money to go?")
+            SheetTitle("Where would you like your money to go?", TestTags.DESTINATION_SHEET_TITLE)
             listOf(
                 Triple(Destination.INVESTMENT, "Add money straight into your current funds allocation.", TestTags.DESTINATION_INVESTMENT),
                 Triple(Destination.CASH, "Add cash to earn interest, and invest when you're ready.", TestTags.DESTINATION_CASH),
@@ -319,7 +328,9 @@ private fun DestinationSheet(chosen: Destination?, onChoose: (Destination) -> Un
                     headlineContent = { Text(destination.label()) },
                     supportingContent = { Text(description) },
                     trailingContent = { RadioButton(selected = destination == chosen, onClick = null) },
-                    modifier = Modifier.clickable { onChoose(destination) }.testTag(tag),
+                    modifier = Modifier
+                        .selectable(selected = destination == chosen, role = Role.RadioButton) { onChoose(destination) }
+                        .testTag(tag),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -335,13 +346,14 @@ private fun MethodSheet(state: AddMoneyState, onChoose: (Method) -> Unit, onDism
             Text(
                 "Choose a deposit method",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp).testTag(TestTags.METHOD_SHEET_TITLE),
             )
             state.amountPence?.let {
                 Text(
                     "${Money.format(it)} to ${state.selectedAccount?.name}" +
                         (if (state.canChooseDestination) " · ${state.effectiveDestination?.label()}" else ""),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag(TestTags.METHOD_SUMMARY),
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -386,8 +398,12 @@ private fun MethodOption(icon: ImageVector, title: String, subtitle: String, ena
 }
 
 @Composable
-private fun SheetTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+private fun SheetTitle(text: String, tag: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
+    )
     HorizontalDivider()
 }
 
@@ -398,12 +414,18 @@ private fun AwaitingBankStage(stage: Stage.AwaitingBank, onReopenBank: () -> Uni
         return
     }
     CenteredColumn(Modifier.testTag(TestTags.AWAITING_BANK)) {
-        Text("Did you finish at your bank?", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+            "Did you finish at your bank?",
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag(TestTags.AWAITING_TITLE),
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             stage.note ?: "We haven't heard back about your ${Money.format(stage.deposit.amountPence)} payment yet.",
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(TestTags.AWAITING_NOTE),
         )
         Spacer(Modifier.height(24.dp))
         Button(onClick = onReopenBank, Modifier.fillMaxWidth().testTag(TestTags.AWAITING_OPEN_BANK)) { Text("Open my bank again") }
@@ -419,7 +441,12 @@ private fun AwaitingBankStage(stage: Stage.AwaitingBank, onReopenBank: () -> Uni
 @Composable
 private fun FailedStage(stage: Stage.Failed, onRetry: () -> Unit, onBack: () -> Unit) {
     CenteredColumn(Modifier.testTag(TestTags.RESULT_PANEL)) {
-        Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+        Icon(
+            Icons.Default.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(48.dp).testTag(TestTags.RESULT_ICON),
+        )
         Spacer(Modifier.height(16.dp))
         Text(stage.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag(TestTags.RESULT_TITLE))
         Spacer(Modifier.height(8.dp))
