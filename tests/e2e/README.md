@@ -34,7 +34,7 @@ In GitHub Actions ([`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml
 | Actions → **e2e** → **Run workflow** | E1 or E2 (you choose) | you choose; default `@smoke or @regression` |
 
 The job builds the app for the environment, starts an Android emulator, and runs `npm test`. Screenshots
-of failed steps, the Appium log and a JUnit XML report (`reports/`) are uploaded as the `e2e-<env>-artifacts` artifact.
+of failed steps, the Appium log and the test report (`reports/ui-test-report.html`, plus JUnit XML) are uploaded as the `ui-test-report-<env>` artifact.
 
 ### Secrets it needs (Settings → Secrets and variables → Actions)
 

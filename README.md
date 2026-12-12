@@ -127,6 +127,19 @@ cd android && ./gradlew connectedDevDebugAndroidTest   # 11 instrumented tests (
 bash scripts/smoke.sh                                  # API smoke check against the emulators
 ```
 
+### Test reports from CI
+Every run in GitHub Actions uploads its reports, including failed runs. Open the run (Actions tab), scroll to
+**Artifacts**, download the zip, and open the HTML file in a browser.
+
+| Tests | Workflow | Artifact | Open this |
+| --- | --- | --- | --- |
+| UI (Appium + Cucumber) | e2e | `ui-test-report-e1` | `reports/ui-test-report.html`; failure screenshots and `wdio-appium.log` alongside |
+| API (Playwright + Cucumber) | API tests | `api-test-report` | `cucumber.html` (also `junit.xml`, `cucumber.json`, `summary.txt`) |
+| Contract: consumer (Android app) | Contract tests | `contract-consumer-report` | `reports/tests/testDevDebugUnitTest/index.html` |
+| Contract: provider (backend) | Contract tests | `contract-provider-report` | `contract-provider-report.html`; `contract-provider-verification.txt` lists every interaction checked, next to the pact file |
+
+Reports are kept for GitHub's default 90 days (14 for the API tests).
+
 ## Contract tests (Pact)
 
 The app (`mbdemo-app`) and the API (`mbdemo-api`) share a consumer-driven contract,

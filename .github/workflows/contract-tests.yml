@@ -40,6 +40,17 @@ jobs:
         working-directory: android
         run: ./gradlew :app:testDevDebugUnitTest --tests "com.mbdemo.app.contract.*" --console=plain
 
+      # Gradle's own HTML report (open index.html) plus JUnit XML, kept even when the test fails.
+      - name: Upload the consumer test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-consumer-report
+          path: |
+            android/app/build/reports/tests/testDevDebugUnitTest/
+            android/app/build/test-results/testDevDebugUnitTest/
+          if-no-files-found: ignore
+
       - name: Upload the contract
         uses: actions/upload-artifact@v4
         with:
@@ -71,9 +82,27 @@ jobs:
           name: pacts
           path: pacts/
 
+      # The verifier's log lists every interaction it checked, so it goes in the report with the pact file.
       - name: Verify the provider against the contract
         working-directory: backend/functions
-        run: npm run test:pact
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          cp ../../pacts/*.json reports/
+          npm run test:pact 2>&1 | tee reports/contract-provider-verification.txt
+
+      - name: Build the HTML test report
+        if: ${{ !cancelled() && hashFiles('backend/functions/reports/contract-provider.xml') != '' }}
+        working-directory: backend/functions/reports
+        run: pipx run junit2html contract-provider.xml contract-provider-report.html
+
+      - name: Upload the provider test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-provider-report
+          path: backend/functions/reports/
+          if-no-files-found: ignore
 
   # Optional: deploy to E1 only when the contract holds. Off until you set
   # the repository variable DEPLOY_E1=true and add the secrets described in
