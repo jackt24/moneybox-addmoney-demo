@@ -1,7 +1,7 @@
 const { Given } = require("@cucumber/cucumber");
 const { expect } = require("@playwright/test");
 
-// The seeded test customers (backend/functions/src/service/seed.ts). All use the same password.
+// The seeded test customers (backend/functions/src/service/seed.ts). All share one password: TEST_PASSWORD.
 const CUSTOMERS = {
     Alex: "alex@mbdemo.test", // eligible for instant bank transfer
     Sam: "sam@mbdemo.test",   // NOT eligible for instant bank transfer
@@ -9,12 +9,13 @@ const CUSTOMERS = {
 };
 
 Given("I am logged in as {string}", async function (customer) {
+    expect(process.env.TEST_PASSWORD, "TEST_PASSWORD is not set (see tests/api/README.md)").toBeTruthy();
     const signIn = await this.request.post(
         `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${process.env.FIREBASE_API_KEY}`,
         {
             data: {
                 email: CUSTOMERS[customer],
-                password: "Passw0rd!",
+                password: process.env.TEST_PASSWORD,
                 returnSecureToken: true,
             },
         }

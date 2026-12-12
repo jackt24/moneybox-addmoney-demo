@@ -35,6 +35,8 @@ jobs:
       TAGS: ${{ inputs.tags || '@smoke' }}
       # Locked test routes (POST /test/reset) need this token.
       TEST_ROUTES_TOKEN: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_TEST_ROUTES_TOKEN || secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
+      # The test customers' password, typed in on the Login screen.
+      TEST_PASSWORD: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_TEST_PASSWORD || secrets.MBDEMO_E1_TEST_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,7 +52,7 @@ jobs:
           API_KEY: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_API_KEY || secrets.MBDEMO_E1_API_KEY }}
           APP_ID: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_APP_ID || secrets.MBDEMO_E1_APP_ID }}
         run: |
-          if [ -z "$API_KEY" ] || [ -z "$APP_ID" ] || [ -z "$TEST_ROUTES_TOKEN" ]; then
+          if [ -z "$API_KEY" ] || [ -z "$APP_ID" ] || [ -z "$TEST_ROUTES_TOKEN" ] || [ -z "$TEST_PASSWORD" ]; then
             echo "::error::Missing secrets for $MBDEMO_ENV. See tests/e2e/README.md"; exit 1
           fi
           ./gradlew --no-daemon "assemble${MBDEMO_ENV^}Debug" \

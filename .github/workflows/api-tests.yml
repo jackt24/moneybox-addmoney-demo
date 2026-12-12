@@ -37,9 +37,10 @@ jobs:
         env:
           FIREBASE_API_KEY: ${{ secrets.MBDEMO_E1_API_KEY }}
           TEST_ROUTES_TOKEN: ${{ secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
+          TEST_PASSWORD: ${{ secrets.MBDEMO_E1_TEST_PASSWORD }}
         run: |
-          if [ -z "$FIREBASE_API_KEY" ] || [ -z "$TEST_ROUTES_TOKEN" ]; then
-            echo "::error::Missing secrets MBDEMO_E1_API_KEY / MBDEMO_E1_TEST_ROUTES_TOKEN. See tests/api/README.md"; exit 1
+          if [ -z "$FIREBASE_API_KEY" ] || [ -z "$TEST_ROUTES_TOKEN" ] || [ -z "$TEST_PASSWORD" ]; then
+            echo "::error::Missing secrets MBDEMO_E1_API_KEY / MBDEMO_E1_TEST_ROUTES_TOKEN / MBDEMO_E1_TEST_PASSWORD. See tests/api/README.md"; exit 1
           fi
           npx cucumber-js
 

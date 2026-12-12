@@ -43,7 +43,8 @@ of failed steps, the Appium log and a JUnit XML report (`reports/`) are uploaded
 | `MBDEMO_E1_API_KEY` | `android/app/src/e1/google-services.json`: the `com.mbdemo.app.e1` client's `api_key[0].current_key` |
 | `MBDEMO_E1_APP_ID` | the same client's `client_info.mobilesdk_app_id` |
 | `MBDEMO_E1_TEST_ROUTES_TOKEN` | `TEST_ROUTES_TOKEN` in `backend/functions/.env.mbdemo-e1` |
-| `MBDEMO_E2_…` (same three) | the same, from E2's files, once `mbdemo-e2` is deployed |
+| `MBDEMO_E1_TEST_PASSWORD` | the seeded test customers' password (`SEED_PASSWORD` in `backend/functions/src/service/seed.ts`); the suite reads it as `TEST_PASSWORD` |
+| `MBDEMO_E2_…` (same four) | the same, from E2's files, once `mbdemo-e2` is deployed |
 
 ## Running a subset
 Set `MBDEMO_ENV` (`e1`/`e2`) and `TAGS` (e.g. `@bank`, `@smoke or @regression`). To check that every

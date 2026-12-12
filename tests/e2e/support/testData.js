@@ -2,7 +2,12 @@
  * The seeded test customers and accounts (backend/functions/src/service/seed.ts). The data is reset
  * before every scenario, so these balances are always the starting point.
  */
-export const PASSWORD = 'Passw0rd!'
+/** Every test customer's password: the TEST_PASSWORD environment variable (a GitHub Actions secret in CI). */
+export function password() {
+    const value = process.env.TEST_PASSWORD
+    if (!value) throw new Error('TEST_PASSWORD is not set. See tests/e2e/README.md')
+    return value
+}
 
 export const CUSTOMERS = {
     alex: 'alex@mbdemo.test', // eligible for instant bank transfer, LISA + Stocks & Shares ISA

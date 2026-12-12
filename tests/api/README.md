@@ -14,6 +14,7 @@ Create `tests/api/.env`:
 ```
 FIREBASE_API_KEY=<E1 web API key>
 TEST_ROUTES_TOKEN=<E1 test routes token>
+TEST_PASSWORD=<the test customers' password>
 ```
 Then:
 ```
@@ -26,4 +27,4 @@ Reports are written to `reports/`: `cucumber.html` (open in a browser), `junit.x
 ## CI
 [`.github/workflows/api-tests.yml`](../../.github/workflows/api-tests.yml) runs the suite on every merge to
 `main`, and on demand. The run page shows a summary of passes and failures, and the `api-test-report` artifact holds the reports. It uses the same secrets as the e2e suite (`MBDEMO_E1_API_KEY`,
-`MBDEMO_E1_TEST_ROUTES_TOKEN`) and the same concurrency group, because both suites reset E1's data.
+`MBDEMO_E1_TEST_ROUTES_TOKEN`, `MBDEMO_E1_TEST_PASSWORD`) and the same concurrency group, because both suites reset E1's data.
