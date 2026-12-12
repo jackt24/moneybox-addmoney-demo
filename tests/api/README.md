@@ -7,7 +7,7 @@ run by Cucumber, and send their requests with Playwright's `request` API.
 | --- | --- |
 | `features/*.feature` | The scenarios: health, accounts, deposits, bank outcomes |
 | `steps/*.steps.js` | One function per Gherkin line |
-| `steps/hooks.js` | Resets E1's test data once before the run; gives each scenario a fresh request context |
+| `steps/hooks.js` | Resets E1's test data before the run, and again after it to clean up (the API has no DELETE); gives each scenario a fresh request context |
 
 ## Run locally
 Create `tests/api/.env`:
