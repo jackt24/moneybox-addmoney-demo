@@ -1,6 +1,7 @@
 # Node
 node_modules/
 backend/functions/lib/
+backend/functions/reports/
 *.log
 firebase-debug.log*
 firestore-debug.log*

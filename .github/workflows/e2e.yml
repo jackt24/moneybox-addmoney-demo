@@ -88,10 +88,18 @@ jobs:
             adb shell pm path com.android.chrome || (echo "::error::Chrome is missing from the emulator image" && exit 1)
             npm test
 
-      - name: Upload screenshots and Appium log
+      # One HTML page from the JUnit files (a retried feature writes a second file; both attempts are shown).
+      - name: Build the HTML test report
+        if: ${{ !cancelled() && hashFiles('tests/e2e/artifacts/reports/*.xml') != '' }}
+        working-directory: tests/e2e/artifacts/reports
+        run: |
+          pipx run junit2html --merge ui-tests.xml e2e-*.xml
+          pipx run junit2html ui-tests.xml ui-test-report.html
+
+      - name: Upload the test report, screenshots and Appium log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-${{ env.MBDEMO_ENV }}-artifacts
+          name: ui-test-report-${{ env.MBDEMO_ENV }}
           path: tests/e2e/artifacts/
           if-no-files-found: ignore
