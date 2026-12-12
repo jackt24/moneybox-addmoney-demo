@@ -62,8 +62,11 @@ jobs:
     uses: ./.github/workflows/api-tests.yml
     secrets: inherit
 
+  # An explicit condition on every later step: with the deploy step skipped, GitHub's default would skip
+  # everything after it too, and the run would still show green.
   ui:
     needs: api
+    if: ${{ !cancelled() && needs.api.result == 'success' }}
     uses: ./.github/workflows/e2e.yml
     with:
       env: e1
@@ -72,5 +75,6 @@ jobs:
 
   perf:
     needs: ui
+    if: ${{ !cancelled() && needs.ui.result == 'success' }}
     uses: ./.github/workflows/perf-tests.yml
     secrets: inherit
