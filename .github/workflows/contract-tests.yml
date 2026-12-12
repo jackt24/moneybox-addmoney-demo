@@ -89,7 +89,8 @@ jobs:
           set -o pipefail
           mkdir -p reports
           cp ../../pacts/*.json reports/
-          npm run test:pact 2>&1 | tee reports/contract-provider-verification.txt
+          # Strip colour codes so the log reads cleanly in a text editor.
+          npm run test:pact 2>&1 | sed -u 's/\x1b\[[0-9;]*m//g' | tee reports/contract-provider-verification.txt
 
       - name: Build the HTML test report
         if: ${{ !cancelled() && hashFiles('backend/functions/reports/contract-provider.xml') != '' }}
