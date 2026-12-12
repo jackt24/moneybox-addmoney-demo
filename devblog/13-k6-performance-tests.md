@@ -9,7 +9,7 @@ it on every merge to `main`. It's the fourth E1 check, after UI (Appium), API (P
   side for a minute: `browse` (two users reading `GET /health` and `GET /accounts`) and `deposit` (one user
   going through Add Money: start, cancel, start again, approve at the mock bank, check the status).
 - [`perf-tests.yml`](../.github/workflows/perf-tests.yml): runs it in Grafana Cloud and links the results
-  from the run's summary page.
+  from the run's summary page. Now the last step of the [E1 pipeline](15-one-e1-pipeline.md).
 - [`tests/perf/README.md`](../tests/perf/README.md): how to run it, the secrets, and why the thresholds are what they are.
 
 ## Keeping it small

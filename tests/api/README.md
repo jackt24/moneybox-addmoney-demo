@@ -24,7 +24,14 @@ npx cucumber-js
 ```
 Reports are written to `reports/`: `cucumber.html` (open in a browser), `junit.xml`, `cucumber.json` and `summary.txt`.
 
+The background is in [devblog 14](../../devblog/14-playwright-cucumber-api-tests.md).
+
 ## CI
-[`.github/workflows/api-tests.yml`](../../.github/workflows/api-tests.yml) runs the suite on every merge to
-`main`, and on demand. The run page shows a summary of passes and failures, and the `api-test-report` artifact holds the reports. It uses the same secrets as the e2e suite (`MBDEMO_E1_API_KEY`,
-`MBDEMO_E1_TEST_ROUTES_TOKEN`, `MBDEMO_E1_TEST_PASSWORD`) and the same concurrency group, because both suites reset E1's data.
+[`.github/workflows/api-tests.yml`](../../.github/workflows/api-tests.yml) is step 3 of the
+[E1 pipeline](../../README.md#the-e1-pipeline) on every merge to `main`, and can be run on its own from the
+Actions tab. It doesn't run on pull requests: it tests what's deployed on E1, not the PR's code. The run page
+shows a summary of passes and failures, and the `api-test-report` artifact holds the reports.
+
+Secrets: `MBDEMO_E1_API_KEY`, `MBDEMO_E1_TEST_ROUTES_TOKEN` and `MBDEMO_E1_TEST_PASSWORD` (see
+[Secrets](../../README.md#secrets)). Like the UI and performance tests it resets E1's data, so all three share
+the `e2e-e1` concurrency group and never run at the same time.

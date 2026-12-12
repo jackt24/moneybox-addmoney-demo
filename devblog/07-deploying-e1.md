@@ -15,7 +15,7 @@ The test plan's **E1** environment, running on a real Firebase project, `mbdemo-
 Until now everything ran on one PC. E1 is the first shared environment, and later stages need it:
 - **Playwright API** suites need a real URL to run against.
 - **k6** load tests need real infrastructure, so the numbers mean something.
-- **CI** will deploy here on every merge.
+- **CI** will deploy here on every merge. (Update: the deploy step is in the [E1 pipeline](15-one-e1-pipeline.md), switched off until its secrets are added. Until then E1 is deployed by hand.)
 - **Analytics** and **Performance Monitoring** only collect data from real projects, not the emulators.
 - Anyone, including an interviewer, can try the app without installing a backend.
 

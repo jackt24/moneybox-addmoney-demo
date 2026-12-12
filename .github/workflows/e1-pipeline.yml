@@ -1,0 +1,76 @@
+# The E1 pipeline: every merge to main, from the bottom of the test pyramid up. Each step runs only if
+# the one before passed, so a red step stops the build there and it isn't promoted past E1.
+#
+#   contract  -> Pact: the API still honours the app's contract (CI, no environment)
+#   deploy-e1 -> deploy the merged code to E1 (only when the repo variable DEPLOY_E1 is 'true')
+#   api       -> Playwright + Cucumber API tests on E1
+#   ui        -> Appium @smoke on an emulator, against E1
+#   perf      -> k6 load test on E1, in Grafana Cloud (p95 < 800 ms)
+#
+# Each step is its own workflow file, so it can also be run on its own from the Actions tab.
+name: E1 pipeline
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# API, UI and perf all reset E1's test data, so only one pipeline (or single-suite run) uses E1 at a time.
+concurrency:
+  group: e2e-e1
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    uses: ./.github/workflows/contract-tests.yml
+
+  # Off until the repo variable DEPLOY_E1 is 'true' and the secrets FIREBASE_SERVICE_ACCOUNT and
+  # E1_FUNCTIONS_ENV exist (README → Secrets). While it's off, the tests run against whatever was last
+  # deployed to E1 by hand.
+  deploy-e1:
+    name: deploy to E1
+    needs: contract
+    if: vars.DEPLOY_E1 == 'true'
+    runs-on: ubuntu-latest
+    environment: e1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: npm ci && npm --prefix backend/functions ci
+
+      - name: Write the E1 functions config from a secret
+        run: printf '%s\n' "$E1_FUNCTIONS_ENV" > backend/functions/.env.mbdemo-e1
+        env:
+          E1_FUNCTIONS_ENV: ${{ secrets.E1_FUNCTIONS_ENV }}
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy
+        run: npx firebase deploy --project mbdemo-e1 --non-interactive --force
+
+  api:
+    needs: [contract, deploy-e1]
+    # Run when the contract passed and the deploy passed or is switched off.
+    if: ${{ !cancelled() && needs.contract.result == 'success' && needs.deploy-e1.result != 'failure' }}
+    uses: ./.github/workflows/api-tests.yml
+    secrets: inherit
+
+  ui:
+    needs: api
+    uses: ./.github/workflows/e2e.yml
+    with:
+      env: e1
+      tags: '@smoke'
+    secrets: inherit
+
+  perf:
+    needs: ui
+    uses: ./.github/workflows/perf-tests.yml
+    secrets: inherit

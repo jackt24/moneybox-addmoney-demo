@@ -1,20 +1,19 @@
-# k6 performance tests (tests/perf) against E1, run in Grafana Cloud k6. Runs on every merge to main, alongside
-# the UI, API and contract checks, or on demand (Actions → Performance tests → Run workflow).
+# k6 performance tests (tests/perf) against E1, run in Grafana Cloud k6. The last step of the E1 pipeline
+# (e1-pipeline.yml) on every merge to main, or on demand (Actions → Performance tests → Run workflow).
 # A broken threshold (p95 over 800 ms, or more than 1% errors) fails this check, so the build isn't promoted past E1.
 name: Performance tests
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # The deposit journey creates data and the test resets E1 at the end, like the API and Appium suites,
-# so it shares their group: runs never overlap (and a perf run never measures E1 mid-reset).
+# so a run on its own waits for E1 to be free (e2e-e1). Inside the E1 pipeline, the pipeline holds that group.
 concurrency:
-  group: e2e-e1
+  group: ${{ github.workflow == 'Performance tests' && 'e2e-e1' || format('perf-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -23,8 +22,8 @@ jobs:
     timeout-minutes: 15
     env:
       K6_CLOUD_TOKEN: ${{ secrets.K6_CLOUD_TOKEN }}
-      K6_CLOUD_STACK_ID: ${{ vars.K6_CLOUD_STACK_ID }}
-      K6_CLOUD_PROJECT_ID: ${{ vars.K6_CLOUD_PROJECT_ID }}
+      K6_CLOUD_STACK_ID: ${{ secrets.K6_CLOUD_STACK_ID }}
+      K6_CLOUD_PROJECT_ID: ${{ secrets.K6_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +35,7 @@ jobs:
       - name: Run the load test on E1
         run: |
           if [ -z "$K6_CLOUD_TOKEN" ] || [ -z "$K6_CLOUD_STACK_ID" ] || [ -z "$K6_CLOUD_PROJECT_ID" ]; then
-            echo "::error::Missing K6_CLOUD_TOKEN secret or K6_CLOUD_STACK_ID / K6_CLOUD_PROJECT_ID variables. See tests/perf/README.md"; exit 1
+            echo "::error::Missing secrets K6_CLOUD_TOKEN / K6_CLOUD_STACK_ID / K6_CLOUD_PROJECT_ID. See the Secrets section of README.md"; exit 1
           fi
           set -o pipefail
           mkdir -p tests/perf/reports

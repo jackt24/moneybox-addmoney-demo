@@ -9,6 +9,8 @@
     "android:reverse": "node scripts/android-reverse.mjs",
     "test:backend": "npm --prefix backend/functions test",
     "test:api": "npm --prefix tests/api test",
+    "test:e2e": "npm --prefix tests/e2e test",
+    "test:perf": "k6 run --secret-source=file=tests/perf/secrets.txt tests/perf/api-load.js",
     "docs:lint": "redocly lint backend/openapi.yaml",
     "docs:copy": "node scripts/copy-openapi.mjs"
   },
