@@ -39,6 +39,7 @@ The demo runs against the live **E1** environment, which everyone shares. The da
 | `scripts/` | Seed data, API smoke test, adb port forwarding | Test data |
 | `tests/e2e/` | Appium + WebdriverIO + Cucumber suite with page objects, run in GitHub Actions against E1/E2 | Mobile E2E, BDD scenarios |
 | `tests/api/` | Playwright + Cucumber API suite (BDD scenarios), run in GitHub Actions against E1 on every merge to main | API tests, BDD scenarios |
+| `tests/perf/` | k6 load test of every customer API endpoint (reads + the Add Money journey), run in Grafana Cloud against E1 on every merge to main; fails if p95 > 800 ms | Performance (k6) |
 | `devblog/` | Stage-by-stage write-up | |
 
 ```mermaid
@@ -125,7 +126,19 @@ cd android && ./gradlew testDevDebugUnitTest           # 49 Android unit tests (
 npm --prefix backend/functions run test:pact           # Pact provider verification (run the Android tests first)
 cd android && ./gradlew connectedDevDebugAndroidTest   # 11 instrumented tests (needs a device)
 bash scripts/smoke.sh                                  # API smoke check against the emulators
+k6 cloud run tests/perf/api-load.js                    # k6 load test on E1, in Grafana Cloud (see tests/perf/README.md)
 ```
+
+### E1 checks
+Every merge to `main` runs four kinds of test against the code on E1. All four must be green before a build is
+promoted past E1 (to E2/E3, once those exist):
+
+| Check | Workflow | Fails when |
+| --- | --- | --- |
+| UI | e2e | An Appium `@smoke` scenario fails |
+| API | API tests | A Cucumber API scenario fails |
+| Pact | Contract tests | The API no longer honours the app's contract |
+| Perf | Performance tests | `p95` response time over **800 ms**, more than 1% errors, or a failed check ([why 800 ms](tests/perf/README.md#thresholds-the-e1-check)) |
 
 ### Test reports from CI
 Every run in GitHub Actions uploads its reports, including failed runs. Open the run (Actions tab), scroll to
@@ -137,8 +150,9 @@ Every run in GitHub Actions uploads its reports, including failed runs. Open the
 | API (Playwright + Cucumber) | API tests | `api-test-report` | `cucumber.html` (also `junit.xml`, `cucumber.json`, `summary.txt`) |
 | Contract: consumer (Android app) | Contract tests | `contract-consumer-report` | `reports/tests/testDevDebugUnitTest/index.html` |
 | Contract: provider (backend) | Contract tests | `contract-provider-report` | `contract-provider-report.html`; `contract-provider-verification.txt` lists every interaction checked, next to the pact file |
+| Performance (k6) | Performance tests | `perf-test-report` | `k6-output.txt`. The full results, with graphs per endpoint, are in Grafana Cloud: the link is on the run's summary page |
 
-Reports are kept for GitHub's default 90 days (14 for the API tests).
+Reports are kept for GitHub's default 90 days (14 for the API and performance tests).
 
 ## Contract tests (Pact)
 
@@ -206,5 +220,6 @@ Errors always look like `{"error": {"code": "LISA_LIMIT_EXCEEDED", "message": ".
 
 ## Roadmap
 
-Done: OpenAPI docs and Pact contract tests for every app endpoint. Next stages (see the blog): Playwright API tests → Appium + Cucumber E2E using the
-plan's BDD scenarios → k6 load and spike tests → GitHub Actions running it all per environment.
+Done: OpenAPI docs, Pact contract tests for every app endpoint, Playwright API tests, Appium + Cucumber E2E using the
+plan's BDD scenarios, and a k6 load test as an E1 check. Next (see the blog): deploy E2, k6 spike tests on `POST /deposits`
+and the webhook, then one pipeline promoting builds through each environment.
