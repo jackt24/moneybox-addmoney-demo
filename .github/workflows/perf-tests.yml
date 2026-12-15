@@ -41,13 +41,16 @@ jobs:
           mkdir -p tests/perf/reports
           k6 cloud run tests/perf/api-load.js 2>&1 | tee tests/perf/reports/k6-output.txt
 
-      # The full results (graphs per endpoint, thresholds) are in Grafana Cloud: link on the run's summary page.
-      - name: Summarise results
+      # A cloud run prints only a progress bar, so the numbers come from Grafana Cloud's API once the run
+      # has finished: a results table on the run's summary page, and reports/perf-report.html in the artifact.
+      # Never fails the job (the load test's exit code does that).
+      - name: Build the performance report
         if: ${{ !cancelled() && hashFiles('tests/perf/reports/k6-output.txt') != '' }}
         run: |
-          url=$(grep -oE 'https://[^ ]+/runs/[0-9]+' tests/perf/reports/k6-output.txt | head -1)
-          { echo '## Performance tests'; echo '```'; grep -v 'running (' tests/perf/reports/k6-output.txt | tail -n 15; echo '```';
-            if [ -n "$url" ]; then echo "Full results in Grafana Cloud: $url"; fi; } >> "$GITHUB_STEP_SUMMARY"
+          node tests/perf/report.mjs tests/perf/reports/k6-output.txt >> "$GITHUB_STEP_SUMMARY" || true
+          # Keep k6's log in the artifact, without its once-a-second progress lines.
+          grep -vE '^(Run|Init) +\[|^\s*$' tests/perf/reports/k6-output.txt > tests/perf/reports/k6-log.txt || true
+          rm tests/perf/reports/k6-output.txt
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

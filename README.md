@@ -163,11 +163,11 @@ the HTML file in a browser.
 
 | Tests | Artifact | Open this |
 | --- | --- | --- |
-| UI (Appium + Cucumber) | `ui-test-report-e1-<device>`, one per device | `reports/ui-test-report.html`; failure screenshots and `wdio-appium.log` alongside |
+| UI (Appium + Cucumber) | `ui-test-report-e1-<device>`, one per device | `allure-report/index.html`: Allure report with steps, failure screenshots, device and environment; JUnit XML and `wdio-appium.log` alongside. A table per device is also on the run's summary page |
 | API (Playwright + Cucumber) | `api-test-report` | `cucumber.html` (also `junit.xml`, `cucumber.json`, `summary.txt`) |
 | Contract: consumer (Android app) | `contract-consumer-report` | `reports/tests/testDevDebugUnitTest/index.html` |
 | Contract: provider (backend) | `contract-provider-report` | `contract-provider-report.html`; `contract-provider-verification.txt` lists every interaction checked, next to the pact file |
-| Performance (k6) | `perf-test-report` | `k6-output.txt`. The full results, with graphs per endpoint, are in Grafana Cloud: the link is on the run's summary page |
+| Performance (k6) | `perf-test-report` | `perf-report.html`: thresholds and p50/p95/p99, requests and errors per endpoint, from Grafana Cloud's API (also as a table on the run's summary page). Graphs over time: the Grafana Cloud link in the report |
 
 Reports are kept for GitHub's default 90 days (14 for the API and performance tests).
 

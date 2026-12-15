@@ -34,9 +34,15 @@ In GitHub Actions ([`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml
 | A published release | E1 | `@smoke or @regression` |
 | Actions → **e2e** → **Run workflow** | E1 or E2 (you choose) | you choose; default `@smoke or @regression` |
 
-The job builds the app for the environment, starts an Android emulator, and runs `npm test`. Screenshots
-of failed steps, the Appium log and the test report (`reports/ui-test-report.html`, plus JUnit XML) are uploaded
-as the `ui-test-report-<env>-<device>` artifact, for example `ui-test-report-e1-pixel6-api35`.
+The job builds the app for the environment, starts an Android emulator, and runs `npm test`. Results:
+- **On the run's summary page:** a table per device, one row per scenario, with the failure message.
+- **The `ui-test-report-<env>-<device>` artifact** (for example `ui-test-report-e1-pixel6-api35`): open
+  `allure-report/index.html`, a single-file [Allure](https://allurereport.org/) report with each scenario's
+  Gherkin steps, a screenshot on the failed step, timings, both attempts of a retried feature, and the
+  environment, device and tags. The JUnit XML (`reports/`) and the Appium log are there too.
+
+Locally, after `npm test`: `npx allure generate artifacts/allure-results --single-file --clean -o artifacts/allure-report`
+(needs Java).
 
 ### Device matrix
 A run whose tags include `@regression` runs on every device below, one after another (each scenario resets the
