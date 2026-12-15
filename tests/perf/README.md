@@ -58,7 +58,14 @@ npm run test:perf
 ## CI
 [`.github/workflows/perf-tests.yml`](../../.github/workflows/perf-tests.yml) runs the test in Grafana Cloud as the
 last step of the [E1 pipeline](../../README.md#the-e1-pipeline) on every merge to `main`, and can be run on its own
-from the Actions tab. The run page shows k6's result and a link to the full results in Grafana Cloud; the
-`perf-test-report` artifact holds k6's output. GitHub needs the secrets `K6_CLOUD_TOKEN`, `K6_CLOUD_STACK_ID` and
+from the Actions tab.
+
+A cloud run prints only a progress bar, so after the run [`report.mjs`](report.mjs) reads the results from the
+Grafana Cloud k6 REST API (the run, then p50/p95/p99, requests and errors per endpoint) and writes:
+- a **results table on the run's summary page**: pass or fail per threshold, and one row per endpoint
+- **`perf-report.html`** in the `perf-test-report` artifact: the same, with threshold cards and a response-time bar
+  per endpoint against the 800 ms limit. Also `perf-results.json` (the numbers) and `k6-log.txt` (k6's log)
+
+The report never fails the job; k6's exit code does that. GitHub needs the secrets `K6_CLOUD_TOKEN`, `K6_CLOUD_STACK_ID` and
 `K6_CLOUD_PROJECT_ID`. Like the API and UI tests it resets E1's data, so all three share the `e2e-e1` concurrency
 group.

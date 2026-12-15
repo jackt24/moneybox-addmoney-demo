@@ -46,8 +46,25 @@ export const config = {
     services: [['appium', { args: { port: 4723 }, logPath: './artifacts' }]],
 
     framework: 'cucumber',
-    // Console output, plus a JUnit XML report per run in artifacts/reports (uploaded by CI).
-    reporters: ['spec', ['junit', { outputDir: './artifacts/reports', outputFileFormat: (o) => `e2e-${o.cid}.xml` }]],
+    // Console output; a JUnit XML file per run (CI's summary table); and Allure results, which CI turns into
+    // one HTML report: Gherkin steps, failure screenshots, and the device and environment it ran on.
+    reporters: [
+        'spec',
+        ['junit', { outputDir: './artifacts/reports', outputFileFormat: (o) => `e2e-${o.cid}.xml` }],
+        ['allure', {
+            outputDir: './artifacts/allure-results',
+            // Show the Gherkin steps, not every WebDriver command behind them.
+            useCucumberStepReporter: true,
+            disableWebdriverStepsReporting: true,
+            // Screenshots (afterStep below) are attached to the failed step.
+            disableWebdriverScreenshotsReporting: false,
+            reportedEnvironmentVars: {
+                Environment: ENV,
+                Device: process.env.DEVICE_NAME ?? 'local device',
+                Tags: process.env.TAGS || '(all)',
+            },
+        }],
+    ],
     cucumberOpts: {
         require: ['./support/*.js', './steps/*.js'],
         // e.g. TAGS="@smoke" or TAGS="@smoke or @regression". Empty runs everything.
