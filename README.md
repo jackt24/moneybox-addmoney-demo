@@ -51,7 +51,7 @@ Five layers, from the bottom of the test pyramid up. Each has its own folder, RE
 | Unit | Vitest (backend), JUnit + Turbine (app) | The rules: limits, state machine, view models | Code only | Locally: `npm run test:backend`, `./gradlew testDevDebugUnitTest` |
 | Contract | [Pact](#contract-tests-pact) | The app and the API agree on every request and response the app uses | Code only, in CI | Every PR, and step 1 of the E1 pipeline |
 | API | [Playwright + Cucumber](tests/api/README.md) | Every endpoint and business rule, on a real deployment | E1 | E1 pipeline, or on demand |
-| UI | [Appium + WebdriverIO + Cucumber](tests/e2e/README.md) | The customer's journey on a real Android device | E1 (or E2) | PRs that touch the app (`@smoke`), E1 pipeline, or on demand with any tags |
+| UI | [Appium + WebdriverIO + Cucumber](tests/e2e/README.md) | The customer's journey on Android emulators: a Pixel 6, or a [four-device matrix](tests/e2e/README.md#device-matrix) for `@regression` | E1 (or E2) | PRs that touch the app (`@smoke`), E1 pipeline, each release (`@regression`), or on demand with any tags |
 | Performance | [k6 + Grafana Cloud](tests/perf/README.md) | Fast enough under load: p95 under **800 ms**, under 1% errors | E1 | E1 pipeline, or on demand |
 
 ### The E1 pipeline
@@ -163,7 +163,7 @@ the HTML file in a browser.
 
 | Tests | Artifact | Open this |
 | --- | --- | --- |
-| UI (Appium + Cucumber) | `ui-test-report-e1` | `reports/ui-test-report.html`; failure screenshots and `wdio-appium.log` alongside |
+| UI (Appium + Cucumber) | `ui-test-report-e1-<device>`, one per device | `reports/ui-test-report.html`; failure screenshots and `wdio-appium.log` alongside |
 | API (Playwright + Cucumber) | `api-test-report` | `cucumber.html` (also `junit.xml`, `cucumber.json`, `summary.txt`) |
 | Contract: consumer (Android app) | `contract-consumer-report` | `reports/tests/testDevDebugUnitTest/index.html` |
 | Contract: provider (backend) | `contract-provider-report` | `contract-provider-report.html`; `contract-provider-verification.txt` lists every interaction checked, next to the pact file |
@@ -266,4 +266,5 @@ Errors always look like `{"error": {"code": "LISA_LIMIT_EXCEEDED", "message": ".
 
 Done: every layer of the plan's pyramid (unit, Pact, Playwright API, Appium E2E, k6) and one E1 pipeline running
 them in order on every merge. Next (see the blog): switch on the E1 deploy step, run the unit tests in CI, deploy
-E2 and promote to it from a green E1 pipeline, and a k6 spike test on `POST /deposits`.
+E2 and promote to it from a green E1 pipeline, a k6 spike test on `POST /deposits`, then an iOS app and a device
+cloud (Sauce Labs or BrowserStack) for `@regression` on real iOS and Android devices.
