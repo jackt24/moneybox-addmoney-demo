@@ -31,10 +31,26 @@ In GitHub Actions ([`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml
 | --- | --- | --- |
 | A PR that touches `android/` or `tests/e2e/` | E1 | `@smoke` |
 | A merge to `main` (step 4 of the [E1 pipeline](../../README.md#the-e1-pipeline)) | E1 | `@smoke` |
+| A published release | E1 | `@smoke or @regression` |
 | Actions → **e2e** → **Run workflow** | E1 or E2 (you choose) | you choose; default `@smoke or @regression` |
 
 The job builds the app for the environment, starts an Android emulator, and runs `npm test`. Screenshots
-of failed steps, the Appium log and the test report (`reports/ui-test-report.html`, plus JUnit XML) are uploaded as the `ui-test-report-<env>` artifact.
+of failed steps, the Appium log and the test report (`reports/ui-test-report.html`, plus JUnit XML) are uploaded
+as the `ui-test-report-<env>-<device>` artifact, for example `ui-test-report-e1-pixel6-api35`.
+
+### Device matrix
+A run whose tags include `@regression` runs on every device below, one after another (each scenario resets the
+environment's test data, so devices can't share it at once). Every other run uses the Pixel 6 only.
+
+| Device (emulator profile) | Android | Why |
+| --- | --- | --- |
+| Nexus 5 | 8 (API 26) | The app's `minSdk`, and a small screen |
+| Pixel 4 | 11 (API 30) | A mid-range Android version |
+| Pixel 6 | 15 (API 35) | The everyday `@smoke` device |
+| Pixel 7 Pro | 17 (API 37) | The app's `targetSdk`, and a large screen; sign-in once hung on Android 17 |
+
+Not covered yet: iOS (there is no iOS app), real hardware, and real bank apps. A device cloud such as Sauce Labs
+or BrowserStack would add real Android and iOS devices for `@regression`, once there is an iOS app to test.
 
 ### Secrets it needs
 `MBDEMO_E1_API_KEY`, `MBDEMO_E1_APP_ID`, `MBDEMO_E1_TEST_ROUTES_TOKEN` and `MBDEMO_E1_TEST_PASSWORD` (and the

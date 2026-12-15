@@ -1,8 +1,13 @@
-# Appium + WebdriverIO + Cucumber end-to-end tests (tests/e2e) on an Android emulator, against a live
+# Appium + WebdriverIO + Cucumber end-to-end tests (tests/e2e) on Android emulators, against a live
 # environment. The test plan's schedule:
-#   - every PR that touches the app or the suite: @smoke on E1
-#   - every merge to main: @smoke on E1, as part of the E1 pipeline (e1-pipeline.yml)
+#   - every PR that touches the app or the suite: @smoke on E1, one device
+#   - every merge to main: @smoke on E1, one device, as part of the E1 pipeline (e1-pipeline.yml)
+#   - every published release: @smoke and @regression on E1, across the device matrix
 #   - on demand (Actions → e2e → Run workflow): any tags, on E1 or the E2 release candidate
+#
+# Device matrix: any run whose tags include @regression runs on every device below, one after another;
+# other runs use the Pixel 6 only. The matrix covers the app's minSdk (26) and targetSdk (37) and small,
+# medium and large screens. Still not covered: iOS, real hardware and real bank apps (see README).
 name: e2e
 
 on:
@@ -24,8 +29,10 @@ on:
         options: [e1, e2]
         default: e1
       tags:
-        description: Cucumber tags to run
+        description: Cucumber tags to run (any with @regression run on the full device matrix)
         default: '@smoke or @regression'
+  release:
+    types: [published]
 
 # Every scenario resets the environment's test data, so two runs must never share an environment.
 # Inside the E1 pipeline, the pipeline holds e2e-e1.
@@ -34,12 +41,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Picks the devices: the full matrix for @regression, otherwise the Pixel 6 alone.
+  devices:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          TAGS: ${{ inputs.tags || (github.event_name == 'release' && '@smoke or @regression') || '@smoke' }}
+        run: |
+          # id: names the report artifact. profile: an avdmanager device. api: the Android API level.
+          pixel6='{"id":"pixel6-api35","name":"Pixel 6, Android 15","profile":"pixel_6","api":35}'
+          full="[
+            {\"id\":\"nexus5-api26\",\"name\":\"Nexus 5 (small), Android 8 (minSdk)\",\"profile\":\"Nexus 5\",\"api\":26},
+            {\"id\":\"pixel4-api30\",\"name\":\"Pixel 4, Android 11\",\"profile\":\"pixel_4\",\"api\":30},
+            $pixel6,
+            {\"id\":\"pixel7pro-api37\",\"name\":\"Pixel 7 Pro (large), Android 17 (targetSdk)\",\"profile\":\"pixel_7_pro\",\"api\":37}
+          ]"
+          if [[ "$TAGS" == *@regression* ]]; then matrix="$full"; else matrix="[$pixel6]"; fi
+          echo "matrix=$(jq -c . <<< "$matrix")" >> "$GITHUB_OUTPUT"
+          jq -r '.[].name' <<< "$matrix"
+
   appium:
+    name: appium (${{ matrix.device.name }})
+    needs: devices
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      # Every scenario resets the environment's test data, so the devices take turns.
+      max-parallel: 1
+      # One device failing shouldn't hide how the others did.
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.devices.outputs.matrix) }}
     env:
       MBDEMO_ENV: ${{ inputs.env || 'e1' }}
-      TAGS: ${{ inputs.tags || '@smoke' }}
+      TAGS: ${{ inputs.tags || (github.event_name == 'release' && '@smoke or @regression') || '@smoke' }}
       # Locked test routes (POST /test/reset) need this token.
       TEST_ROUTES_TOKEN: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_TEST_ROUTES_TOKEN || secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
       # The test customers' password, typed in on the Login screen.
@@ -81,13 +119,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run ${{ env.TAGS }} on ${{ env.MBDEMO_ENV }}
+      - name: Run ${{ env.TAGS }} on ${{ env.MBDEMO_ENV }}, ${{ matrix.device.name }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.device.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.device.profile }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: tests/e2e
@@ -107,6 +145,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-test-report-${{ env.MBDEMO_ENV }}
+          name: ui-test-report-${{ env.MBDEMO_ENV }}-${{ matrix.device.id }}
           path: tests/e2e/artifacts/
           if-no-files-found: ignore
