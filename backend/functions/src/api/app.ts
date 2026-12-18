@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { Config } from '../config'
 import { ApiError } from '../domain/errors'
+import { logger } from '../observability/logger'
 import { WEBHOOK_SIGNATURE_HEADER, type ProviderContext, type ProviderWebhookEvent } from '../payments/paymentProvider'
 import { verify } from '../payments/signature'
 import type { DepositService } from '../service/depositService'
@@ -134,14 +135,17 @@ export function createApp(deps: AppDeps) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ApiError) {
+      res.locals.errorCode = err.code // tagged on the Datadog request span (observability/tracer.ts)
       res.status(err.httpStatus).json({ error: { code: err.code, message: err.message, details: err.details } })
       return
     }
     if ((err as { type?: string })?.type === 'entity.parse.failed') {
+      res.locals.errorCode = 'VALIDATION_FAILED'
       res.status(400).json({ error: { code: 'VALIDATION_FAILED', message: 'Body is not valid JSON' } })
       return
     }
-    console.error(err)
+    res.locals.errorCode = 'INTERNAL'
+    logger.error('Unhandled error', err, { method: _req.method, path: _req.path })
     res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } })
   })
 

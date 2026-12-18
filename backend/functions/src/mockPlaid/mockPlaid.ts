@@ -3,6 +3,7 @@ import express, { type Router } from 'express'
 import type { Firestore } from 'firebase-admin/firestore'
 import type { Config } from '../config'
 import { ApiError } from '../domain/errors'
+import { logger } from '../observability/logger'
 import type { Pence } from '../domain/types'
 import {
   WEBHOOK_SIGNATURE_HEADER,
@@ -82,7 +83,13 @@ async function sendWebhook(config: Config, event: ProviderWebhookEvent) {
     headers: { 'content-type': 'application/json', [WEBHOOK_SIGNATURE_HEADER]: sign(body, config.webhookSecret) },
     body,
   })
-  if (!res.ok) console.error(`mock-plaid webhook failed: ${res.status} ${await res.text()}`)
+  if (!res.ok) {
+    logger.error('mock-plaid webhook failed', undefined, {
+      status: res.status,
+      body: await res.text(),
+      providerPaymentId: event.providerPaymentId,
+    })
+  }
 }
 
 export function mockPlaidRouter(db: Firestore, config: Config): Router {

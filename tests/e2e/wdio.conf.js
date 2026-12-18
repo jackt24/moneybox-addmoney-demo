@@ -50,7 +50,9 @@ export const config = {
     // one HTML report: Gherkin steps, failure screenshots, and the device and environment it ran on.
     reporters: [
         'spec',
-        ['junit', { outputDir: './artifacts/reports', outputFileFormat: (o) => `e2e-${o.cid}.xml` }],
+        // A retried feature runs again under the same cid, so the time keeps its first attempt's file (and
+        // sorts after it): support/summary.mjs marks the scenario as retried, and Datadog sees both attempts.
+        ['junit', { outputDir: './artifacts/reports', outputFileFormat: (o) => `e2e-${o.cid}-${Date.now()}.xml` }],
         ['allure', {
             outputDir: './artifacts/allure-results',
             // Show the Gherkin steps, not every WebDriver command behind them.
