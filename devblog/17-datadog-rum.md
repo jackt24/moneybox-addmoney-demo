@@ -41,6 +41,13 @@ behave on each emulator (slow frames on the Nexus 5, for example).
   [`Modifier.tagged(id)`](../android/app/src/main/java/com/mbdemo/app/ui/Tagged.kt), applies the test tag
   *and* the Datadog name, and replaces all 73 `testTag(...)` calls. A tap in Datadog has the same id as
   the Appium locator: `home_add_money` in both.
+  **Except inside bottom sheets.** On Android 17, `Modifier.datadog` inside a `ModalBottomSheet` stopped
+  taps from selecting an account: the sheet stayed open and nothing happened. The PR's `@smoke` run
+  (Pixel 6, Android 15) chose an account without trouble, so it seems to depend on the Android version. Removing
+  just that modifier fixed it, so
+  everything inside the account, destination and method sheets uses plain `testTag`. Those choices still
+  reach RUM as the funnel actions `account_selected`, `destination_selected` and `method_selected`. The
+  UI tests now also check that the account field shows the chosen account, not just that the sheet closed.
   The compiler plugin (`composeInstrumentation = AUTO`) was left out on purpose: it would name taps after
   composable functions, it ties the build to the plugin's Kotlin version support, and the ids are clearer.
 - **API calls and backend traces**: `DatadogInterceptor` is the first interceptor on the app's OkHttp

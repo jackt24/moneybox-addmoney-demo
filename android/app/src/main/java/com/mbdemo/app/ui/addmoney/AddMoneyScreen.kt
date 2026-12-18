@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -289,9 +290,15 @@ private fun Keypad(onKey: (Char) -> Unit, onBackspace: () -> Unit) {
     }
 }
 
-/** Bottom sheets open in their own window, so they need testTagsAsResourceId set again. */
+/**
+ * Bottom sheets open in their own window, so they need testTagsAsResourceId set again.
+ *
+ * Everything inside a bottom sheet uses plain testTag, not tagged(): Datadog's Modifier.datadog inside a
+ * ModalBottomSheet stopped taps from selecting an account (devblog 17). Choices made in the sheets still
+ * reach Datadog RUM as the funnel actions account_selected, destination_selected and method_selected.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.sheetForAutomation(tag: String) = semantics { testTagsAsResourceId = true }.tagged(tag)
+private fun Modifier.sheetForAutomation(tag: String) = semantics { testTagsAsResourceId = true }.testTag(tag)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -306,7 +313,7 @@ private fun AccountSheet(state: AddMoneyState, onSelect: (String) -> Unit, onDis
                     trailingContent = { RadioButton(selected = account.id == state.selectedAccountId, onClick = null) },
                     modifier = Modifier
                         .selectable(selected = account.id == state.selectedAccountId, role = Role.RadioButton) { onSelect(account.id) }
-                        .tagged(TestTags.accountOption(account.id)),
+                        .testTag(TestTags.accountOption(account.id)),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -330,7 +337,7 @@ private fun DestinationSheet(chosen: Destination?, onChoose: (Destination) -> Un
                     trailingContent = { RadioButton(selected = destination == chosen, onClick = null) },
                     modifier = Modifier
                         .selectable(selected = destination == chosen, role = Role.RadioButton) { onChoose(destination) }
-                        .tagged(tag),
+                        .testTag(tag),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -346,14 +353,14 @@ private fun MethodSheet(state: AddMoneyState, onChoose: (Method) -> Unit, onDism
             Text(
                 "Choose a deposit method",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 8.dp).tagged(TestTags.METHOD_SHEET_TITLE),
+                modifier = Modifier.padding(vertical = 8.dp).testTag(TestTags.METHOD_SHEET_TITLE),
             )
             state.amountPence?.let {
                 Text(
                     "${Money.format(it)} to ${state.selectedAccount?.name}" +
                         (if (state.canChooseDestination) " · ${state.effectiveDestination?.label()}" else ""),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.tagged(TestTags.METHOD_SUMMARY),
+                    modifier = Modifier.testTag(TestTags.METHOD_SUMMARY),
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -385,7 +392,7 @@ private fun MethodOption(icon: ImageVector, title: String, subtitle: String, ena
         onClick = onClick,
         enabled = enabled,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.fillMaxWidth().tagged(tag),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -402,7 +409,7 @@ private fun SheetTitle(text: String, tag: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).tagged(tag),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
     )
     HorizontalDivider()
 }

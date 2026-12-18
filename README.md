@@ -229,7 +229,7 @@ For local runs, the suites read the same values from gitignored files: `tests/ap
 ## Monitoring (Datadog)
 
 **The app** sends **Real User Monitoring (RUM)** data: one session per app visit, a view per screen
-(`login`, `home`, `add-money`), every tap (named after its automation id, e.g. `home_add_money`), crashes,
+(`login`, `home`, `add-money`), every tap outside the bottom sheets (named after its automation id, e.g. `home_add_money`), crashes,
 ANRs, slow frames and every API call. A tap's API call links to the backend trace behind it. Sessions carry
 the Firebase uid (never the email) and `@mbdemo.traffic`: `user` (the release APK), `internal` (debug
 builds) or `test` (CI's Appium runs), so `@mbdemo.traffic:user` shows real people only. The Add Money funnel
