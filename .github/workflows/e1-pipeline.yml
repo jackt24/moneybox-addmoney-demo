@@ -2,7 +2,8 @@
 # the one before passed, so a red step stops the build there and it isn't promoted past E1.
 #
 #   contract  -> Pact: the API still honours the app's contract (CI, no environment)
-#   deploy-e1 -> deploy the merged code to E1 (only when the repo variable DEPLOY_E1 is 'true')
+#   deploy-e1 -> deploy the merged code to E1 (only when the repo variable DEPLOY_E1 is 'true'), then add
+#                the Datadog sidecar to the API (only when the DD_API_KEY secret exists)
 #   api       -> Playwright + Cucumber API tests on E1
 #   ui        -> Appium @smoke on an emulator, against E1
 #   perf      -> k6 load test on E1, in Grafana Cloud (p95 < 800 ms)
@@ -48,12 +49,34 @@ jobs:
         env:
           E1_FUNCTIONS_ENV: ${{ secrets.E1_FUNCTIONS_ENV }}
 
+      # Datadog APM + logs (devblog 16): on when the DD_API_KEY secret exists. The service, env and version
+      # go into the function's own config, so the tracer in the API container tags every span with them.
+      - name: Datadog on?
+        id: datadog
+        run: echo "enabled=${{ secrets.DD_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Add the Datadog service, env and version to the E1 functions config
+        if: steps.datadog.outputs.enabled == 'true'
+        run: |
+          printf '%s\n' "DD_SERVICE=mbdemo-api" "DD_ENV=e1" "DD_VERSION=${GITHUB_SHA::7}" \
+            >> backend/functions/.env.mbdemo-e1
+
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Deploy
         run: npx firebase deploy --project mbdemo-e1 --non-interactive --force
+
+      # A deploy makes a new Cloud Run revision from the function's own spec, which may drop the sidecar, so
+      # add it after every deploy. Without it the API runs with tracing off (tracer.ts checks for the sidecar).
+      # The version tag is the short commit SHA, the same as DD_VERSION above.
+      - name: Add the Datadog sidecar to the API
+        if: steps.datadog.outputs.enabled == 'true'
+        run: npm run datadog:instrument -- e1
+        env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_SITE: datadoghq.com
 
   api:
     needs: [contract, deploy-e1]

@@ -7,6 +7,7 @@
     "emulators": "npm run build:functions && node scripts/copy-openapi.mjs && firebase emulators:start --project demo-mbdemo",
     "seed": "node scripts/seed.mjs",
     "android:reverse": "node scripts/android-reverse.mjs",
+    "datadog:instrument": "node scripts/datadog-instrument.mjs",
     "test:backend": "npm --prefix backend/functions test",
     "test:api": "npm --prefix tests/api test",
     "test:e2e": "npm --prefix tests/e2e test",

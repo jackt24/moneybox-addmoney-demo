@@ -1,3 +1,5 @@
+// Must be the first import: starts Datadog APM before express, http and Firestore load.
+import './observability/tracer'
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
@@ -8,6 +10,7 @@ import type express from 'express'
 import { createApp } from './api/app'
 import { resetDemoData, testRouter } from './api/testRoutes'
 import { config } from './config'
+import { logger } from './observability/logger'
 import { MockPlaidProvider, mockPlaidRouter } from './mockPlaid/mockPlaid'
 import { DepositService, systemClock } from './service/depositService'
 import { FirestoreStore } from './store/firestoreStore'
@@ -46,6 +49,6 @@ export const nightlyDemoReset = onSchedule(
   async () => {
     if (!config.enableTestRoutes || config.projectId.startsWith('demo-')) return
     await resetDemoData(store, auth)
-    console.log('Demo data reset to seed')
+    logger.info('Demo data reset to seed')
   },
 )

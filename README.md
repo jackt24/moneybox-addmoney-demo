@@ -219,9 +219,27 @@ Testing & synthetics → Performance → Settings (Grafana's names can't contain
 | `DEPLOY_E1` | GitHub **variable** | Deploy | `true` to switch on the pipeline's deploy step |
 | `FIREBASE_SERVICE_ACCOUNT` | GitHub secret | Deploy | A Google Cloud service account key (JSON) with permission to deploy `mbdemo-e1` |
 | `E1_FUNCTIONS_ENV` | GitHub secret | Deploy | The contents of `backend/functions/.env.mbdemo-e1` |
+| `DD_API_KEY` | GitHub secret | Deploy | A Datadog API key (US1, datadoghq.com: Organization Settings → API Keys). Optional: when it exists, the deploy step switches on [Datadog APM + logs](#monitoring-datadog) for the E1 API |
 
 For local runs, the suites read the same values from gitignored files: `tests/api/.env`,
 `tests/perf/secrets.txt` and `backend/functions/.env.mbdemo-e1`.
+
+## Monitoring (Datadog)
+
+The E1 API sends **traces and logs to Datadog** (service `mbdemo-api`, env `e1`, site US1). Each request is
+one trace: the express route and its Firestore calls. The signed webhook the mock bank sends back should
+join the trace of the approval that caused it (dd-trace propagates trace headers on `fetch`). Failed requests carry the API's error code as `@mbdemo.error_code`
+(for example `LISA_LIMIT_EXCEEDED`). Logs are JSON, linked to their trace.
+
+- **How it gets there**: `dd-trace` starts inside the API ([`observability/tracer.ts`](backend/functions/src/observability/tracer.ts))
+  and sends to a Datadog **sidecar** container on the API's Cloud Run service. The sidecar also tails the
+  log file written by [`observability/logger.ts`](backend/functions/src/observability/logger.ts).
+- **The sidecar is added after each deploy**, by the E1 pipeline when the `DD_API_KEY` secret exists, or by hand:
+  `DD_API_KEY=<key> npm run datadog:instrument` (needs `gcloud auth application-default login`).
+- **Off everywhere else.** The emulators, the tests and a deploy without the sidecar start no tracer, and
+  nothing is sent.
+
+See [devblog 16](devblog/16-datadog-apm-and-logs.md) for the details and the one-time Datadog setup.
 
 ## Useful knobs for testing
 
