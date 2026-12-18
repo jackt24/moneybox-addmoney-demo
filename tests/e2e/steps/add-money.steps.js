@@ -10,6 +10,9 @@ async function startDeposit(pounds, account) {
     await HomePage.addMoney()
     await AddMoneyPage.enterAmount(pounds)
     await AddMoneyPage.chooseAccount(accountId(account))
+    // The tap must actually select it: the field shows the account's name (a tap that did nothing once
+    // got this far on Android 17, devblog 17).
+    await AddMoneyPage.waitForText('add_money_account_selector', account)
 }
 
 When('they add £{int} to their {string} by instant bank transfer', async (pounds, account) => {

@@ -51,8 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -68,6 +68,7 @@ import com.mbdemo.app.ui.components.BusyState
 import com.mbdemo.app.ui.components.CenteredColumn
 import com.mbdemo.app.ui.components.Pill
 import com.mbdemo.app.ui.components.SelectorField
+import com.mbdemo.app.ui.tagged
 import com.mbdemo.app.ui.theme.AmountStyle
 
 @Composable
@@ -138,12 +139,12 @@ fun AddMoneyContent(
     onBackToEntry: () -> Unit,
 ) {
     Scaffold(
-        modifier = Modifier.testTag(TestTags.ADD_MONEY_SCREEN),
+        modifier = Modifier.tagged(TestTags.ADD_MONEY_SCREEN),
         topBar = {
             TopAppBar(
-                title = { Text("Add money", Modifier.testTag(TestTags.ADD_MONEY_TITLE)) },
+                title = { Text("Add money", Modifier.tagged(TestTags.ADD_MONEY_TITLE)) },
                 navigationIcon = {
-                    IconButton(onClick = onClose, modifier = Modifier.testTag(TestTags.ADD_MONEY_CLOSE)) {
+                    IconButton(onClick = onClose, modifier = Modifier.tagged(TestTags.ADD_MONEY_CLOSE)) {
                         Icon(Icons.Default.Close, contentDescription = "Close")
                     }
                 },
@@ -154,12 +155,12 @@ fun AddMoneyContent(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.testTag(TestTags.ADD_MONEY_LOADING))
+                    CircularProgressIndicator(Modifier.tagged(TestTags.ADD_MONEY_LOADING))
                 }
                 state.loadError != null -> CenteredColumn {
-                    Text(state.loadError, textAlign = TextAlign.Center, modifier = Modifier.testTag(TestTags.ADD_MONEY_LOAD_ERROR))
+                    Text(state.loadError, textAlign = TextAlign.Center, modifier = Modifier.tagged(TestTags.ADD_MONEY_LOAD_ERROR))
                     Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onReload, Modifier.testTag(TestTags.ADD_MONEY_LOAD_RETRY)) { Text("Try again") }
+                    OutlinedButton(onClick = onReload, Modifier.tagged(TestTags.ADD_MONEY_LOAD_RETRY)) { Text("Try again") }
                 }
                 else -> when (val stage = state.stage) {
                     Stage.Entry -> EntryStage(state, onKey, onBackspace, onOpenSheet, onContinue)
@@ -202,7 +203,7 @@ private fun EntryStage(
                     it,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 8.dp).testTag(TestTags.ADD_MONEY_ERROR),
+                    modifier = Modifier.padding(top = 8.dp).tagged(TestTags.ADD_MONEY_ERROR),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -230,7 +231,7 @@ private fun EntryStage(
                         "If you don't choose, your money goes to Available cash.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp).testTag(TestTags.ADD_MONEY_DESTINATION_HELP),
+                        modifier = Modifier.padding(top = 6.dp).tagged(TestTags.ADD_MONEY_DESTINATION_HELP),
                     )
                 }
             }
@@ -238,7 +239,7 @@ private fun EntryStage(
         Keypad(onKey, onBackspace)
         Button(
             onClick = onContinue,
-            modifier = Modifier.fillMaxWidth().height(52.dp).testTag(TestTags.ADD_MONEY_CONTINUE),
+            modifier = Modifier.fillMaxWidth().height(52.dp).tagged(TestTags.ADD_MONEY_CONTINUE),
         ) { Text("Continue") }
         Spacer(Modifier.height(12.dp))
     }
@@ -248,11 +249,11 @@ private fun EntryStage(
 private fun AmountField(state: AddMoneyState) {
     OutlinedCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("£" + state.amount.display, style = AmountStyle, modifier = Modifier.weight(1f).testTag(TestTags.ADD_MONEY_AMOUNT))
+            Text("£" + state.amount.display, style = AmountStyle, modifier = Modifier.weight(1f).tagged(TestTags.ADD_MONEY_AMOUNT))
             val instant = state.ibtEligible && state.selectedAccount != null
             Pill(
                 if (instant) "⚡ Instant available" else "Collected in 3 days",
-                Modifier.testTag(TestTags.ADD_MONEY_HINT),
+                Modifier.tagged(TestTags.ADD_MONEY_HINT),
                 container = MaterialTheme.colorScheme.primaryContainer,
                 content = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -264,7 +265,7 @@ private val KEYS = listOf("123", "456", "789", ".0<")
 
 @Composable
 private fun Keypad(onKey: (Char) -> Unit, onBackspace: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag(TestTags.KEYPAD)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).tagged(TestTags.KEYPAD)) {
         KEYS.forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { key ->
@@ -274,7 +275,7 @@ private fun Keypad(onKey: (Char) -> Unit, onBackspace: () -> Unit) {
                             .weight(1f)
                             .height(56.dp)
                             .clickable { if (key == '<') onBackspace() else onKey(key) }
-                            .testTag(tag),
+                            .tagged(tag),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (key == '<') {
@@ -289,7 +290,13 @@ private fun Keypad(onKey: (Char) -> Unit, onBackspace: () -> Unit) {
     }
 }
 
-/** Bottom sheets open in their own window, so they need testTagsAsResourceId set again. */
+/**
+ * Bottom sheets open in their own window, so they need testTagsAsResourceId set again.
+ *
+ * Everything inside a bottom sheet uses plain testTag, not tagged(): Datadog's Modifier.datadog inside a
+ * ModalBottomSheet stopped taps from selecting an account (devblog 17). Choices made in the sheets still
+ * reach Datadog RUM as the funnel actions account_selected, destination_selected and method_selected.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.sheetForAutomation(tag: String) = semantics { testTagsAsResourceId = true }.testTag(tag)
 
@@ -413,55 +420,55 @@ private fun AwaitingBankStage(stage: Stage.AwaitingBank, onReopenBank: () -> Uni
         BusyState("Waiting for your bank", "Approve the payment in your bank, then you'll come straight back here", TestTags.AWAITING_BANK)
         return
     }
-    CenteredColumn(Modifier.testTag(TestTags.AWAITING_BANK)) {
+    CenteredColumn(Modifier.tagged(TestTags.AWAITING_BANK)) {
         Text(
             "Did you finish at your bank?",
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
-            modifier = Modifier.testTag(TestTags.AWAITING_TITLE),
+            modifier = Modifier.tagged(TestTags.AWAITING_TITLE),
         )
         Spacer(Modifier.height(8.dp))
         Text(
             stage.note ?: "We haven't heard back about your ${Money.format(stage.deposit.amountPence)} payment yet.",
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(TestTags.AWAITING_NOTE),
+            modifier = Modifier.tagged(TestTags.AWAITING_NOTE),
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onReopenBank, Modifier.fillMaxWidth().testTag(TestTags.AWAITING_OPEN_BANK)) { Text("Open my bank again") }
+        Button(onClick = onReopenBank, Modifier.fillMaxWidth().tagged(TestTags.AWAITING_OPEN_BANK)) { Text("Open my bank again") }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onCheckAgain, Modifier.fillMaxWidth().testTag(TestTags.AWAITING_CHECK_AGAIN)) {
+        OutlinedButton(onClick = onCheckAgain, Modifier.fillMaxWidth().tagged(TestTags.AWAITING_CHECK_AGAIN)) {
             Text("I've approved it, check again")
         }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onCancel, Modifier.fillMaxWidth().testTag(TestTags.AWAITING_CANCEL)) { Text("Cancel payment") }
+        TextButton(onClick = onCancel, Modifier.fillMaxWidth().tagged(TestTags.AWAITING_CANCEL)) { Text("Cancel payment") }
     }
 }
 
 @Composable
 private fun FailedStage(stage: Stage.Failed, onRetry: () -> Unit, onBack: () -> Unit) {
-    CenteredColumn(Modifier.testTag(TestTags.RESULT_PANEL)) {
+    CenteredColumn(Modifier.tagged(TestTags.RESULT_PANEL)) {
         Icon(
             Icons.Default.ErrorOutline,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(48.dp).testTag(TestTags.RESULT_ICON),
+            modifier = Modifier.size(48.dp).tagged(TestTags.RESULT_ICON),
         )
         Spacer(Modifier.height(16.dp))
-        Text(stage.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag(TestTags.RESULT_TITLE))
+        Text(stage.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.tagged(TestTags.RESULT_TITLE))
         Spacer(Modifier.height(8.dp))
         Text(
             stage.message,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(TestTags.RESULT_MESSAGE),
+            modifier = Modifier.tagged(TestTags.RESULT_MESSAGE),
         )
         Spacer(Modifier.height(24.dp))
         if (stage.canRetry) {
-            Button(onClick = onRetry, Modifier.fillMaxWidth().testTag(TestTags.RESULT_RETRY)) { Text("Try again") }
+            Button(onClick = onRetry, Modifier.fillMaxWidth().tagged(TestTags.RESULT_RETRY)) { Text("Try again") }
             Spacer(Modifier.height(8.dp))
         }
-        OutlinedButton(onClick = onBack, Modifier.fillMaxWidth().testTag(TestTags.RESULT_CLOSE)) { Text("Change details") }
+        OutlinedButton(onClick = onBack, Modifier.fillMaxWidth().tagged(TestTags.RESULT_CLOSE)) { Text("Change details") }
     }
 }
 

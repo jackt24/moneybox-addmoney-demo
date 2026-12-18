@@ -10,6 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.datadog.android.compose.NavigationViewTrackingEffect
 import com.mbdemo.app.AppContainer
 import com.mbdemo.app.deeplink.PaymentReturn
 import com.mbdemo.app.ui.addmoney.AddMoneyScreen
@@ -30,6 +31,9 @@ private const val HOME_MESSAGE_KEY = "home_message"
 @Composable
 fun MbDemoNavHost(container: AppContainer, nav: NavHostController = rememberNavController()) {
     val start = if (container.auth.isSignedIn) Routes.HOME else Routes.LOGIN
+
+    // Datadog RUM: each route (login, home, add-money) is a RUM view (devblog 17).
+    if (container.rumEnabled) NavigationViewTrackingEffect(navController = nav, trackArguments = false)
 
     // A return link from the bank that the Add Money screen didn't handle (e.g. the app was closed
     // while the customer was at their bank): go to Home, which refreshes and shows the result.
