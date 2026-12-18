@@ -76,7 +76,7 @@ jobs:
         run: npm run datadog:instrument -- e1
         env:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
-          DD_SITE: datadoghq.com
+          DD_SITE: uk1.datadoghq.com
 
   api:
     needs: [contract, deploy-e1]

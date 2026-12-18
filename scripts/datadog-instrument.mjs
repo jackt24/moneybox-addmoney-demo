@@ -5,11 +5,13 @@
 //   DD_API_KEY=<key> npm run datadog:instrument            # E1
 //   DD_API_KEY=<key> npm run datadog:instrument -- e1 --dry-run
 //
-// Needs: DD_API_KEY (DD_SITE defaults to datadoghq.com, US1), and Google Cloud credentials that may update
-// Cloud Run services in the project (`gcloud auth application-default login`). See devblog 16.
+// Needs: DD_API_KEY (DD_SITE defaults to uk1.datadoghq.com, our org's site), and Google Cloud credentials
+// that may update Cloud Run services in the project (`gcloud auth application-default login`). See devblog 16.
 import { execFileSync } from 'node:child_process'
 
 const DATADOG_CI = '@datadog/datadog-ci@6.0.0'
+// Our Datadog org is on UK1. datadog-ci itself defaults to US1 (datadoghq.com), where our key is rejected.
+const site = process.env.DD_SITE ?? 'uk1.datadoghq.com'
 const projects = { e1: 'mbdemo-e1', e2: 'mbdemo-e2', prod: 'mbdemo-prod' }
 
 const [envArg = 'e1', ...extra] = process.argv.slice(2)
@@ -51,5 +53,5 @@ const args = [
   ...extra,
 ]
 
-console.log(`Instrumenting ${project}/api for Datadog (${process.env.DD_SITE ?? 'datadoghq.com'}), version ${version ?? '?'}`)
-execFileSync('npx', args, { stdio: 'inherit', shell: process.platform === 'win32', env: process.env })
+console.log(`Instrumenting ${project}/api for Datadog (${site}), version ${version ?? '?'}`)
+execFileSync('npx', args, { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, DD_SITE: site } })

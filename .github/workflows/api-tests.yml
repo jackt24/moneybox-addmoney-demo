@@ -34,8 +34,16 @@ jobs:
 
       - run: npm ci
 
+      - name: Configure Datadog Test Optimization
+        uses: datadog/test-visibility-github-action@v3
+        with:
+          languages: js
+          api_key: ${{ secrets.DD_API_KEY }}
+          site: uk1.datadoghq.com
+
       - name: Run API tests
         env:
+          NODE_OPTIONS: -r ${{ env.DD_TRACE_PACKAGE }}
           FIREBASE_API_KEY: ${{ secrets.MBDEMO_E1_API_KEY }}
           TEST_ROUTES_TOKEN: ${{ secrets.MBDEMO_E1_TEST_ROUTES_TOKEN }}
           TEST_PASSWORD: ${{ secrets.MBDEMO_E1_TEST_PASSWORD }}

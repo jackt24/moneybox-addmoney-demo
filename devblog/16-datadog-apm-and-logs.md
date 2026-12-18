@@ -1,7 +1,7 @@
 # 16 · Datadog APM and logs
 
 ## What we built
-The E1 API now sends **traces** and **logs** to Datadog (site US1, `datadoghq.com`), tagged
+The E1 API now sends **traces** and **logs** to Datadog (site **UK1**, `uk1.datadoghq.com`), tagged
 `service:mbdemo-api`, `env:e1` and `version:<short commit SHA>`.
 
 - **Traces**: each request to the API becomes one trace. It contains the express route (`POST /deposits`,
@@ -87,6 +87,18 @@ These aren't covered by Datadog's docs, so check them the first time it runs:
   puts it there). Anyone who can view the service's config in Google Cloud can read it.
 - **Webhook traces**: the mock bank's webhook goes back to the API over HTTPS. dd-trace adds trace headers
   to that `fetch`, so the webhook request should show up inside the approval's trace. Check this in APM.
+
+## Test results too: Test Optimization
+Datadog's own setup tool (`npx @datadog/pup setup --site uk1.datadoghq.com`) suggested **Test Optimization**
+for the test suites, and added it to the API tests. In [`api-tests.yml`](../.github/workflows/api-tests.yml),
+`datadog/test-visibility-github-action` installs Datadog's test tracer. The Cucumber run then loads it via
+`NODE_OPTIONS`, and each scenario is reported with its result, duration, branch and commit. Datadog then
+flags flaky scenarios and shows how each one's duration changes over time. Results are under CI → Tests
+in Datadog. Only the API tests use it so far. The UI (WebdriverIO) and Pact suites could follow the same way.
+
+**The site matters.** Our org is on UK1, and an API key works only on its own site. Everything here sets
+`uk1.datadoghq.com`: the pipeline's `DD_SITE`, the instrument script's default (datadog-ci itself defaults
+to US1) and the test action's `site`.
 
 ## How to check it
 1. Run the happy path on the E1 app (or `bash scripts/smoke.sh e1`).
