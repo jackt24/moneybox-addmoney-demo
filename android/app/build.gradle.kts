@@ -7,6 +7,13 @@ plugins {
 val emulatorHost = providers.gradleProperty("mbdemo.emulatorHost").getOrElse("127.0.0.1")
 
 /**
+ * Who a Datadog RUM session belongs to, so real customers can be told apart from tests and developers.
+ * CI's Appium builds pass -Pmbdemo.traffic=test. Otherwise the app decides: release builds (the APK people
+ * download) are "user", debug builds (Android Studio, your phone) are "internal".
+ */
+val trafficOverride = providers.gradleProperty("mbdemo.traffic").getOrElse("")
+
+/**
  * Firebase settings for a real environment, from src/<flavor>/google-services.json (downloaded from
  * the Firebase console, never committed). We read it here instead of applying the google-services
  * plugin so the Dev build needs no Firebase project at all.
@@ -45,6 +52,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "TRAFFIC_OVERRIDE", "\"$trafficOverride\"")
     }
 
     buildFeatures {
@@ -74,6 +82,9 @@ android {
             buildConfigField("String", "FIREBASE_PROJECT_ID", "\"demo-mbdemo\"")
             buildConfigField("String", "FIREBASE_API_KEY", "\"AIzaSyD-emulator-only-key-000000000000\"")
             buildConfigField("String", "FIREBASE_APP_ID", "\"1:123456789012:android:0123456789abcdef012345\"")
+            // No Datadog RUM against the local emulators.
+            buildConfigField("String", "DATADOG_CLIENT_TOKEN", "\"\"")
+            buildConfigField("String", "DATADOG_RUM_APP_ID", "\"\"")
         }
         listOf("e1" to "E1", "e2" to "E2", "prod" to "E3").forEach { (flavor, label) ->
             create(flavor) {
@@ -98,6 +109,11 @@ android {
                 buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$project\"")
                 buildConfigField("String", "FIREBASE_API_KEY", "\"${env(flavor, "apiKey", "")}\"")
                 buildConfigField("String", "FIREBASE_APP_ID", "\"${env(flavor, "appId", "")}\"")
+                // Datadog RUM (devblog 17): the RUM application's client token and id, from
+                // -Pmbdemo.<flavor>.datadogClientToken / datadogRumAppId (CI secrets, or ~/.gradle/gradle.properties).
+                // Without them the build has no RUM at all.
+                buildConfigField("String", "DATADOG_CLIENT_TOKEN", "\"${env(flavor, "datadogClientToken", "")}\"")
+                buildConfigField("String", "DATADOG_RUM_APP_ID", "\"${env(flavor, "datadogRumAppId", "")}\"")
             }
         }
     }
@@ -160,6 +176,10 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.perf)
+
+    implementation(libs.datadog.rum)
+    implementation(libs.datadog.okhttp)
+    implementation(libs.datadog.compose)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)

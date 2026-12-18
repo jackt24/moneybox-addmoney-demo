@@ -98,12 +98,18 @@ jobs:
         env:
           API_KEY: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_API_KEY || secrets.MBDEMO_E1_API_KEY }}
           APP_ID: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_APP_ID || secrets.MBDEMO_E1_APP_ID }}
+          # Datadog RUM (devblog 17), optional: without these two the app is built without RUM.
+          DD_CLIENT_TOKEN: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_DD_CLIENT_TOKEN || secrets.MBDEMO_E1_DD_CLIENT_TOKEN }}
+          DD_RUM_APP_ID: ${{ inputs.env == 'e2' && secrets.MBDEMO_E2_DD_RUM_APP_ID || secrets.MBDEMO_E1_DD_RUM_APP_ID }}
         run: |
           if [ -z "$API_KEY" ] || [ -z "$APP_ID" ] || [ -z "$TEST_ROUTES_TOKEN" ] || [ -z "$TEST_PASSWORD" ]; then
             echo "::error::Missing secrets for $MBDEMO_ENV. See the Secrets section of README.md"; exit 1
           fi
+          # -Pmbdemo.traffic=test: this app's RUM sessions are tagged as tests, not real customers.
           ./gradlew --no-daemon "assemble${MBDEMO_ENV^}Debug" \
-            "-Pmbdemo.$MBDEMO_ENV.apiKey=$API_KEY" "-Pmbdemo.$MBDEMO_ENV.appId=$APP_ID"
+            "-Pmbdemo.$MBDEMO_ENV.apiKey=$API_KEY" "-Pmbdemo.$MBDEMO_ENV.appId=$APP_ID" \
+            "-Pmbdemo.$MBDEMO_ENV.datadogClientToken=$DD_CLIENT_TOKEN" "-Pmbdemo.$MBDEMO_ENV.datadogRumAppId=$DD_RUM_APP_ID" \
+            -Pmbdemo.traffic=test
 
       - uses: actions/setup-node@v4
         with:

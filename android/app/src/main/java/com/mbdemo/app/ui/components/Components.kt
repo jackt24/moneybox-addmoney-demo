@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mbdemo.app.data.DepositStatus
 import com.mbdemo.app.ui.TestTags
+import com.mbdemo.app.ui.tagged
 import com.mbdemo.app.ui.theme.Negative
 import com.mbdemo.app.ui.theme.Positive
 
@@ -51,10 +51,10 @@ fun SelectorField(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(labelTag),
+            modifier = Modifier.tagged(labelTag),
         )
         Spacer(Modifier.height(6.dp))
-        OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) {
+        OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().tagged(tag)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     value,
@@ -99,7 +99,7 @@ fun StatusChip(status: DepositStatus, modifier: Modifier = Modifier) {
 /** Full-screen "please wait" state with a message. */
 @Composable
 fun BusyState(title: String, message: String?, tag: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().testTag(tag), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().tagged(tag), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             CircularProgressIndicator(Modifier.size(48.dp))
             Spacer(Modifier.height(24.dp))
@@ -107,7 +107,7 @@ fun BusyState(title: String, message: String?, tag: String, modifier: Modifier =
                 title,
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.testTag(TestTags.busyTitle(tag)),
+                modifier = Modifier.tagged(TestTags.busyTitle(tag)),
             )
             if (message != null) {
                 Spacer(Modifier.height(8.dp))
@@ -116,7 +116,7 @@ fun BusyState(title: String, message: String?, tag: String, modifier: Modifier =
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag(TestTags.busyMessage(tag)),
+                    modifier = Modifier.tagged(TestTags.busyMessage(tag)),
                 )
             }
         }

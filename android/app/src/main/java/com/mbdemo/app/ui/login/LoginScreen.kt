@@ -24,13 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mbdemo.app.ui.TestTags
+import com.mbdemo.app.ui.tagged
 
 /** Seeded customers (backend/functions/src/service/seed.ts). Shown in Dev builds only. */
 private val TEST_ACCOUNTS = listOf(
@@ -51,19 +51,19 @@ fun LoginScreen(vm: LoginViewModel, envName: String, showTestAccounts: Boolean, 
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp)
-            .testTag(TestTags.LOGIN_SCREEN),
+            .tagged(TestTags.LOGIN_SCREEN),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             "MB-Demo",
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.testTag(TestTags.LOGIN_TITLE),
+            modifier = Modifier.tagged(TestTags.LOGIN_TITLE),
         )
         Text(
             "Sign in to add money · $envName",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(TestTags.LOGIN_SUBTITLE),
+            modifier = Modifier.tagged(TestTags.LOGIN_SUBTITLE),
         )
         Spacer(Modifier.height(32.dp))
         OutlinedTextField(
@@ -72,7 +72,7 @@ fun LoginScreen(vm: LoginViewModel, envName: String, showTestAccounts: Boolean, 
             label = { Text("Email") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth().testTag(TestTags.LOGIN_EMAIL),
+            modifier = Modifier.fillMaxWidth().tagged(TestTags.LOGIN_EMAIL),
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
@@ -83,17 +83,17 @@ fun LoginScreen(vm: LoginViewModel, envName: String, showTestAccounts: Boolean, 
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-            modifier = Modifier.fillMaxWidth().testTag(TestTags.LOGIN_PASSWORD),
+            modifier = Modifier.fillMaxWidth().tagged(TestTags.LOGIN_PASSWORD),
         )
         state.error?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(TestTags.LOGIN_ERROR))
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.tagged(TestTags.LOGIN_ERROR))
         }
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = vm::submit,
             enabled = state.canSubmit,
-            modifier = Modifier.fillMaxWidth().height(52.dp).testTag(TestTags.LOGIN_SUBMIT),
+            modifier = Modifier.fillMaxWidth().height(52.dp).tagged(TestTags.LOGIN_SUBMIT),
         ) {
             if (state.loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text("Sign in")
         }
@@ -102,14 +102,14 @@ fun LoginScreen(vm: LoginViewModel, envName: String, showTestAccounts: Boolean, 
             Text(
                 "Test accounts (Dev only)",
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.testTag(TestTags.LOGIN_TEST_ACCOUNTS_LABEL),
+                modifier = Modifier.tagged(TestTags.LOGIN_TEST_ACCOUNTS_LABEL),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TEST_ACCOUNTS.forEach { (name, email, note) ->
                     AssistChip(
                         onClick = { vm.fill(email, TEST_PASSWORD) },
                         label = { Text("$name · $note") },
-                        modifier = Modifier.testTag(TestTags.loginTestAccount(name)),
+                        modifier = Modifier.tagged(TestTags.loginTestAccount(name)),
                     )
                 }
             }

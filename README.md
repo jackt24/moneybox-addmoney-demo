@@ -25,7 +25,8 @@ test plan** on something real, rather than on slides.
    At the bank you can also **Reject** or **Cancel**, or close the tab, to see the failure paths.
 
 The demo runs against the live **E1** environment, which everyone shares. The data **resets every night at
-03:00 UK time**. No real money is involved. Needs Android 8.0 or later.
+03:00 UK time**. No real money is involved. Needs Android 8.0 or later. The app sends usage data (screens,
+taps, crashes and timings, with no names or email addresses) to Datadog, to show how monitoring works.
 
 ## What's in here
 
@@ -209,7 +210,8 @@ Testing & synthetics → Performance → Settings (Grafana's names can't contain
 | `MBDEMO_E1_APP_ID` | GitHub secret | UI | The same client's `client_info.mobilesdk_app_id` |
 | `MBDEMO_E1_TEST_ROUTES_TOKEN` | GitHub secret | UI, API | `TEST_ROUTES_TOKEN` in `backend/functions/.env.mbdemo-e1` |
 | `MBDEMO_E1_TEST_PASSWORD` | GitHub secret | UI, API | The test customers' password (`SEED_PASSWORD` in `backend/functions/src/service/seed.ts`) |
-| `MBDEMO_E2_…` (same four) | GitHub secret | UI on E2 | The same, from E2's files, once `mbdemo-e2` exists |
+| `MBDEMO_E1_DD_CLIENT_TOKEN`, `MBDEMO_E1_DD_RUM_APP_ID` | GitHub secret | UI | Optional. The Datadog RUM application's client token and application id (Datadog → Digital Experience → Manage Applications). Without them, CI's app has no RUM |
+| `MBDEMO_E2_…` (same four, plus the two RUM ones) | GitHub secret | UI on E2 | The same, from E2's files, once `mbdemo-e2` exists |
 | `K6_CLOUD_TOKEN` | GitHub secret | Perf | A Grafana Cloud k6 token (Performance → Settings → Access) |
 | `K6_CLOUD_STACK_ID`, `K6_CLOUD_PROJECT_ID` | GitHub secret | Perf | Your Grafana Cloud stack id and k6 project id |
 | `firebase-api-key` | Grafana Cloud secret | Perf | Same value as `MBDEMO_E1_API_KEY` |
@@ -225,6 +227,13 @@ For local runs, the suites read the same values from gitignored files: `tests/ap
 `tests/perf/secrets.txt` and `backend/functions/.env.mbdemo-e1`.
 
 ## Monitoring (Datadog)
+
+**The app** sends **Real User Monitoring (RUM)** data: one session per app visit, a view per screen
+(`login`, `home`, `add-money`), every tap (named after its automation id, e.g. `home_add_money`), crashes,
+ANRs, slow frames and every API call. A tap's API call links to the backend trace behind it. Sessions carry
+the Firebase uid (never the email) and `@mbdemo.traffic`: `user` (the release APK), `internal` (debug
+builds) or `test` (CI's Appium runs), so `@mbdemo.traffic:user` shows real people only. The Add Money funnel
+events are RUM actions too. See [devblog 17](devblog/17-datadog-rum.md).
 
 The E1 API sends **traces and logs to Datadog** (service `mbdemo-api`, env `e1`, site UK1: `uk1.datadoghq.com`). Each request is
 one trace: the express route and its Firestore calls. The signed webhook the mock bank sends back should
@@ -256,6 +265,7 @@ See [devblog 16](devblog/16-datadog-apm-and-logs.md) for the details and the one
 - **Fault injection** (late webhook, duplicate webhook, lost ledger write, provider down): see
   [`backend/functions/.env.example`](backend/functions/.env.example).
 - **Analytics funnel**: `adb logcat -s MbDemoTelemetry` shows every funnel event and performance trace.
+  In builds with Datadog RUM, `adb logcat -s Datadog` shows the SDK's messages (debug builds), e.g. failed uploads.
 - **Automation locators**: every element has a stable id in
   [`TestTags.kt`](android/app/src/main/java/com/mbdemo/app/ui/TestTags.kt), exposed to UiAutomator/Appium as
   `resource-id`. The ids are bare (`login_email`, no `com.mbdemo.app.e1:id/` prefix), so Appium's plain `id`
