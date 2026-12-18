@@ -219,7 +219,7 @@ Testing & synthetics → Performance → Settings (Grafana's names can't contain
 | `DEPLOY_E1` | GitHub **variable** | Deploy | `true` to switch on the pipeline's deploy step |
 | `FIREBASE_SERVICE_ACCOUNT` | GitHub secret | Deploy | A Google Cloud service account key (JSON) with permission to deploy `mbdemo-e1` |
 | `E1_FUNCTIONS_ENV` | GitHub secret | Deploy | The contents of `backend/functions/.env.mbdemo-e1` |
-| `DD_API_KEY` | GitHub secret | Deploy | A Datadog API key from our org on **UK1** (`uk1.datadoghq.com`: Organization Settings → API Keys). Used by the API tests for [Test Optimization](#monitoring-datadog), and by the deploy step to switch on Datadog APM + logs for the E1 API |
+| `DD_API_KEY` | GitHub secret | Deploy | A Datadog API key from our org on **UK1** (`uk1.datadoghq.com`: Organization Settings → API Keys). Used by the API and UI tests for [Test Optimization](#monitoring-datadog), and by the deploy step to switch on Datadog APM + logs for the E1 API |
 
 For local runs, the suites read the same values from gitignored files: `tests/api/.env`,
 `tests/perf/secrets.txt` and `backend/functions/.env.mbdemo-e1`.
@@ -239,8 +239,12 @@ join the trace of the approval that caused it (dd-trace propagates trace headers
 - **Off everywhere else.** The emulators, the tests and a deploy without the sidecar start no tracer, and
   nothing is sent.
 
-**API test results** also go to Datadog **Test Optimization** (flaky-test detection, per-test durations over time):
-[`api-tests.yml`](.github/workflows/api-tests.yml) runs the Cucumber suite with Datadog's test-visibility action.
+**Test results** also go to Datadog **Test Optimization** (flaky-test detection, per-test durations over time):
+- **API tests**: [`api-tests.yml`](.github/workflows/api-tests.yml) runs the Cucumber suite with Datadog's test-visibility action.
+- **UI tests**: every BDD scenario from each device, uploaded from the JUnit XML by [`e2e.yml`](.github/workflows/e2e.yml)
+  (service `mbdemo-app`), with its Cucumber tags (filter with `@cucumber.tag.regression:true`) and the device as
+  `@os.version` (Android API level) and `@device`.
+
 See them under [CI → Tests](https://app.uk1.datadoghq.com/ci/test/runs?query=%40git.repository.id_v2%3A%22github.com%2Fjackt24%2Fmoneybox-addmoney-demo%22).
 
 See [devblog 16](devblog/16-datadog-apm-and-logs.md) for the details and the one-time Datadog setup.

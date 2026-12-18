@@ -149,6 +149,28 @@ jobs:
         working-directory: tests/e2e
         run: node support/summary.mjs "$DEVICE_NAME" >> "$GITHUB_STEP_SUMMARY"
 
+      # Every scenario to Datadog Test Optimization (site UK1; see devblog 16), from the JUnit XML above with
+      # each scenario's Cucumber tags and feature file added. The device is tagged as the OS (android + API
+      # level), so Datadog treats each device as its own configuration when it spots failures and flaky
+      # scenarios. A retried feature uploads both attempts, so a fail-then-pass shows up as flaky.
+      # Skipped without the DD_API_KEY secret; a Datadog problem never fails the UI tests.
+      - name: Send scenario results to Datadog
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        working-directory: tests/e2e
+        env:
+          DATADOG_API_KEY: ${{ secrets.DD_API_KEY }}
+          DATADOG_SITE: uk1.datadoghq.com
+          DD_ENV: ${{ env.MBDEMO_ENV }}
+        run: |
+          if [ -z "$DATADOG_API_KEY" ]; then echo "No DD_API_KEY secret: not sending results to Datadog"; exit 0; fi
+          node support/datadog-tags.mjs "$RUNNER_TEMP/datadog-junit"
+          npx -y @datadog/datadog-ci@6.0.0 junit upload --service mbdemo-app \
+            --tags "device:$DEVICE_NAME" --tags "device.id:${{ matrix.device.id }}" \
+            --tags os.platform:android --tags "os.version:${{ matrix.device.api }}" \
+            --tags "cucumber.tag_expression:$TAGS" \
+            "$RUNNER_TEMP/datadog-junit"
+
       - name: Upload the test report, screenshots and Appium log
         if: always()
         uses: actions/upload-artifact@v4

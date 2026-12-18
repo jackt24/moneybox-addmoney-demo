@@ -61,6 +61,14 @@ or BrowserStack would add real Android and iOS devices for `@regression`, once t
 ### Secrets it needs
 `MBDEMO_E1_API_KEY`, `MBDEMO_E1_APP_ID`, `MBDEMO_E1_TEST_ROUTES_TOKEN` and `MBDEMO_E1_TEST_PASSWORD` (and the
 same four for E2). Where each value comes from: [Secrets](../../README.md#secrets).
+Optional: `DD_API_KEY`. With it, CI also sends every scenario's result to Datadog Test Optimization.
+
+### Results in Datadog
+After each CI run, the JUnit XML goes to Datadog Test Optimization (service `mbdemo-app`). First,
+[`support/datadog-tags.mjs`](support/datadog-tags.mjs) adds each scenario's Cucumber tags and feature file.
+In Datadog → CI → Tests, filter with `@cucumber.tag.regression:true`, `@os.version:26` (one device) or
+`@test.status:fail`. A feature that failed and passed on retry shows as flaky. Details:
+[devblog 16](../../devblog/16-datadog-apm-and-logs.md#the-ui-tests-bdd-scenarios).
 
 ## Running a subset
 Set `MBDEMO_ENV` (`e1`/`e2`) and `TAGS` (e.g. `@bank`, `@smoke or @regression`). To check that every

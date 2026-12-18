@@ -94,7 +94,35 @@ for the test suites, and added it to the API tests. In [`api-tests.yml`](../.git
 `datadog/test-visibility-github-action` installs Datadog's test tracer. The Cucumber run then loads it via
 `NODE_OPTIONS`, and each scenario is reported with its result, duration, branch and commit. Datadog then
 flags flaky scenarios and shows how each one's duration changes over time. Results are under CI → Tests
-in Datadog. Only the API tests use it so far. The UI (WebdriverIO) and Pact suites could follow the same way.
+in Datadog. The Pact suites could follow the same way.
+
+### The UI tests' BDD scenarios
+The Appium suite runs Cucumber *inside WebdriverIO*. Datadog's test tracer supports WebdriverIO only with its
+Mocha and Jasmine adapters, so the API tests' approach isn't documented for this suite. Instead
+[`e2e.yml`](../.github/workflows/e2e.yml) uploads the JUnit XML that every UI run already writes, with
+`datadog-ci junit upload` (service `mbdemo-app`, env `e1`/`e2`). Each feature becomes a test suite and each
+scenario a test, from every device in the matrix.
+
+The JUnit reporter leaves out what makes a BDD scenario findable, so
+[`support/datadog-tags.mjs`](../tests/e2e/support/datadog-tags.mjs) adds it to a copy of each file first. It
+matches every test case to its scenario in the `.feature` file (outlines included) and adds:
+
+| Datadog tag | Example | Use |
+| --- | --- | --- |
+| `cucumber.tags` | `@ibt @smoke` | Read at a glance on the test |
+| `cucumber.tag.<name>` | `cucumber.tag.regression:true` | Filter: `@cucumber.tag.regression:true` shows every regression scenario |
+| `test.source.file` | `tests/e2e/features/add-money-ibt.feature` | Links the test to its feature file |
+| `os.platform`, `os.version` | `android`, `26` | The device's Android API level, so each device counts as its own configuration in failure and flakiness detection |
+| `device`, `device.id` | `Nexus 5 (small), Android 8 (minSdk)` | Which emulator profile ran it |
+| `cucumber.tag_expression` | `@smoke or @regression` | The run's tag filter |
+
+**Retries become flakiness data.** A failed feature is retried once in a fresh session (`specFileRetries`).
+Both attempts are uploaded, so a scenario that fails and then passes on the same commit shows as **flaky**
+in Datadog. Before, it only showed as "retried" in the summary table.
+
+What a JUnit upload can't do, compared with the native tracer: Datadog's own retries and early flake detection
+can't steer the run, and durations are the reporter's rather than measured by Datadog. Screenshots stay
+in the Allure report.
 
 **The site matters.** Our org is on UK1, and an API key works only on its own site. Everything here sets
 `uk1.datadoghq.com`: the pipeline's `DD_SITE`, the instrument script's default (datadog-ci itself defaults
