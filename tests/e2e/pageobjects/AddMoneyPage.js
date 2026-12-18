@@ -1,3 +1,4 @@
+import { $ } from '@wdio/globals'
 import Page from './Page.js'
 
 class AddMoneyPage extends Page {
@@ -25,6 +26,15 @@ class AddMoneyPage extends Page {
         await this.byId('account_sheet').waitForDisplayed()
         await this.tap(`account_option_${accountId}`)
         await this.byId('account_sheet').waitForDisplayed({ reverse: true })
+    }
+
+    /**
+     * Waits until the Account field shows this account, e.g. "Lifetime ISA". The field is one clickable
+     * node, but its label is a child element, so look for the text inside it.
+     */
+    async waitForSelectedAccount(name, { timeout = 10000 } = {}) {
+        const label = $(`android=new UiSelector().resourceId("add_money_account_selector").childSelector(new UiSelector().text("${name}"))`)
+        await label.waitForDisplayed({ timeout, timeoutMsg: `Account field never showed "${name}": the account wasn't selected` })
     }
 
     /** Opens "Depositing to" (Stocks & Shares ISA only) and picks cash or investment. */

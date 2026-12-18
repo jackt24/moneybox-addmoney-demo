@@ -6,7 +6,7 @@ class LoginPage extends Page {
     get submit() { return this.byId('login_submit') }
 
     async signIn(email, password) {
-        await this.email.waitForDisplayed({ timeout: 30000 })
+        await this.waitForDisplayedPastDialogs(this.email, { timeout: 30000 })
         await this.email.setValue(email)
         await this.password.setValue(password)
         await this.submit.waitForEnabled()

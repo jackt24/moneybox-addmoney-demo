@@ -14,6 +14,7 @@ import com.mbdemo.app.data.MbDemoApi
 import com.mbdemo.app.data.MbDemoRepository
 import com.mbdemo.app.deeplink.PaymentReturnBus
 import com.mbdemo.app.telemetry.AppTelemetry
+import com.mbdemo.app.telemetry.DatadogRum
 import com.mbdemo.app.telemetry.Telemetry
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -39,12 +40,16 @@ class AppContainer(context: Context) {
 
     val auth: AuthRepository = FirebaseAuthRepository(firebaseAuth)
 
+    /** Datadog RUM, in builds that have its configuration (devblog 17). Started before the HTTP client. */
+    val rumEnabled: Boolean = DatadogRum.init(context, config.envName, config.apiBaseUrl, firebaseAuth)
+
     val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
     }
 
-    private val http = OkHttpClient.Builder()
+    // Datadog's interceptor goes first, so each API call is timed whole and carries the trace headers.
+    private val http = DatadogRum.instrument(OkHttpClient.Builder(), config.apiBaseUrl)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
@@ -77,6 +82,7 @@ class AppContainer(context: Context) {
     val telemetry: Telemetry = AppTelemetry(
         analytics = runCatching { FirebaseAnalytics.getInstance(context) }.getOrNull(),
         firebaseEnabled = !config.useFirebaseEmulators,
+        rum = DatadogRum.monitorOrNull(),
     )
 
     val paymentReturns = PaymentReturnBus()

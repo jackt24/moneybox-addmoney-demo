@@ -22,5 +22,6 @@ first time they appear.
 | 14 | [Playwright + Cucumber API tests](14-playwright-cucumber-api-tests.md) | 21 BDD scenarios against the live E1 API: accounts, deposits, the rules, bank outcomes, and test data reset before and after |
 | 15 | [One E1 pipeline, and a tidy-up](15-one-e1-pipeline.md) | Contract → deploy → API → UI → perf on every merge, one step after another, and one place for every secret |
 | 16 | [Datadog APM and logs](16-datadog-apm-and-logs.md) | Traces and logs from the E1 API in Datadog: dd-trace in the function, a sidecar on Cloud Run, and error codes you can filter on |
+| 17 | [Datadog RUM in the app](17-datadog-rum.md) | Real users' sessions, screens, taps, crashes and API calls, linked to the backend traces and kept apart from test traffic |
 
 **Next up:** switching on the E1 deploy step, unit tests in CI, then E2 and the k6 spike test.

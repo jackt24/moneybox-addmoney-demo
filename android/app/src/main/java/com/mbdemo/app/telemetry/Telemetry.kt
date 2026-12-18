@@ -2,6 +2,9 @@ package com.mbdemo.app.telemetry
 
 import android.os.Bundle
 import android.util.Log
+import com.datadog.android.rum.RumActionType
+import com.datadog.android.rum.RumErrorSource
+import com.datadog.android.rum.RumMonitor
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.perf.FirebasePerformance
 import com.google.firebase.perf.metrics.Trace
@@ -42,16 +45,26 @@ object Traces {
  * Every event is written to Logcat under the tag "MbDemoTelemetry", in every build.
  * Tests (and you) can watch the funnel with: adb logcat -s MbDemoTelemetry
  * When [firebaseEnabled], events also go to Firebase Analytics and traces to Performance Monitoring.
+ * With [rum] (Datadog RUM, devblog 17), every event and trace is also a RUM custom action in the current
+ * screen, so the funnel can be followed per session; a failed deposit is also a RUM error.
  */
 class AppTelemetry(
     private val analytics: FirebaseAnalytics?,
     private val firebaseEnabled: Boolean,
+    private val rum: RumMonitor? = null,
 ) : Telemetry {
     private val traces = mutableMapOf<String, Trace>()
     private val traceStarts = mutableMapOf<String, Long>()
 
     override fun event(name: String, params: Map<String, Any?>) {
         Log.i(TAG, "event $name ${params.filterValues { it != null }}")
+        rum?.let { monitor ->
+            val attributes = params.filterValues { it != null }.mapKeys { "mbdemo.${it.key}" }
+            monitor.addAction(RumActionType.CUSTOM, name, attributes)
+            if (name == Events.DEPOSIT_FAILED) {
+                monitor.addError("Deposit failed: ${params["reason"]}", RumErrorSource.SOURCE, null, attributes)
+            }
+        }
         if (!firebaseEnabled || analytics == null) return
         val bundle = Bundle().apply {
             params.forEach { (k, v) ->
@@ -78,7 +91,13 @@ class AppTelemetry(
     @Synchronized
     override fun stopTrace(name: String, attributes: Map<String, String>) {
         val started = traceStarts.remove(name) ?: return
-        Log.i(TAG, "trace $name ${System.currentTimeMillis() - started}ms $attributes")
+        val durationMs = System.currentTimeMillis() - started
+        Log.i(TAG, "trace $name ${durationMs}ms $attributes")
+        rum?.addAction(
+            RumActionType.CUSTOM,
+            name,
+            attributes.mapKeys { "mbdemo.${it.key}" } + ("mbdemo.duration_ms" to durationMs),
+        )
         traces.remove(name)?.apply {
             attributes.forEach { (k, v) -> putAttribute(k, v) }
             stop()
