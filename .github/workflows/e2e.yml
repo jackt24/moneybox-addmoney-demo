@@ -139,6 +139,9 @@ jobs:
           working-directory: tests/e2e
           script: |
             adb shell pm path com.android.chrome || (echo "::error::Chrome is missing from the emulator image" && exit 1)
+            # A freshly booted emulator's launcher sometimes stalls and shows "isn't responding" over our app.
+            # Let it settle first; the tests also tap "Wait" on such a dialog (support/systemDialogs.js).
+            adb shell input keyevent KEYCODE_HOME && sleep 15
             npm test
 
       # One self-contained HTML page (open allure-report/index.html from the artifact): Gherkin steps,

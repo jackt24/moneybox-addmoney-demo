@@ -1,4 +1,5 @@
 import { $, browser } from '@wdio/globals'
+import { dismissSystemDialogs } from '../support/systemDialogs.js'
 
 /**
  * Shared helpers for every page object.
@@ -25,6 +26,17 @@ export default class Page {
         const el = $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(${target})`)
         await el.waitForDisplayed()
         return el
+    }
+
+    /**
+     * Waits for an element like waitForDisplayed, but taps "Wait" on any system "isn't responding" dialog
+     * that covers the app meanwhile (see support/systemDialogs.js).
+     */
+    async waitForDisplayedPastDialogs(el, { timeout = 30000 } = {}) {
+        await browser.waitUntil(async () => {
+            await dismissSystemDialogs()
+            return el.isDisplayed()
+        }, { timeout, interval: 1000, timeoutMsg: `${el.selector} still not displayed after ${timeout}ms` })
     }
 
     async tap(id) {

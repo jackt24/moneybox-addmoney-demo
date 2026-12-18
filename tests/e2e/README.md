@@ -44,6 +44,12 @@ The job builds the app for the environment, starts an Android emulator, and runs
 Locally, after `npm test`: `npx allure generate artifacts/allure-results --single-file --clean -o artifacts/allure-report`
 (needs Java).
 
+**System "isn't responding" dialogs.** A freshly booted CI emulator's own apps sometimes stall, and
+"Pixel Launcher isn't responding" covers the app, so sign-in fails though the app is fine. The workflow
+lets the launcher settle for 15 seconds before the tests start, and
+[`support/systemDialogs.js`](support/systemDialogs.js) taps **Wait** on any such dialog at the start of each
+scenario and while sign-in waits for the Login screen. The log says `Dismissing system dialog: …` when it does.
+
 ### Device matrix
 A run whose tags include `@regression` runs on every device below, one after another (each scenario resets the
 environment's test data, so devices can't share it at once). Every other run uses the Pixel 6 only.
